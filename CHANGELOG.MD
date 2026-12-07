@@ -290,7 +290,7 @@ Tag: `m293`
 - Audited every repository `*.MD` file against promoted M292 product state.
 - Updated living root documentation to identify OpenVMS V9.2-3 x86-64 as the current canonical native acceptance host while preserving historical DEC C/VAX compatibility constraints where they remain part of the source contract.
 - Synchronized current documentation for M289 native toolchain profiles/`build_source`, M291 atomic ordinary `AGENT/WRITE` and Git/RMS/auth hardening, and M292 provider response-health diagnostics.
-- Reframed frozen parity material so M252-M260/Codex-parity documents are not mistaken for current product command documentation.
+- Reframed frozen parity material so M252-M260/CLI-parity documents are not mistaken for current product command documentation.
 - Preserved historical reconciliation/audit facts and language-pack evidence rather than rewriting the platform terminology of old milestones.
 - No source, build procedure, launcher, HELP command surface, SETTINGS behavior, or runtime behavior changes.
 
@@ -367,7 +367,7 @@ Tag: `m286`
 Tag: `m285`
 
 - Consolidated duplicate-case documentation history so uppercase `DOC` is the sole canonical documentation-history directory.
-- Moved the Codex parity specification and M252-M260 parity audits into uppercase `DOC` while preserving their historical contents.
+- Moved the CLI parity specification and M252-M260 parity audits into uppercase `DOC` while preserving their historical contents.
 - Removed the obsolete lowercase `doc` tree.
 - No product/runtime behavior changes.
 

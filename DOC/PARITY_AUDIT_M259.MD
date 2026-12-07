@@ -185,7 +185,7 @@ M259 now verifies the missing image-context half through the production `AGENT/I
 
 ## Phase 8 conclusion
 
-All five Phase 8 roadmap requirements have implementation and OpenVMS evidence. Subject to the matching authoritative `doc/codex_parity.md` status reconciliation and final release-candidate build/regression audit, **Phase 8 is COMPLETE**.
+All five Phase 8 roadmap requirements have implementation and OpenVMS evidence. Subject to the matching authoritative `doc/parity_spec.md` status reconciliation and final release-candidate build/regression audit, **Phase 8 is COMPLETE**.
 
 Phase 9 remains the final whole-suite parity validation phase.
 

@@ -77,7 +77,7 @@ int main(void)
         (void)puts("M250 failed: fetch execution.");
         return 2;
     }
-    if (!llm_gh_run_text("clone", "https://github.com/openai/codex.git TEST",
+    if (!llm_gh_run_text("clone", "https://github.com/example/example.git TEST",
                             mock_exec, NULL, output, sizeof(output)) ||
         !has(output, "mock clone")) {
         (void)puts("M250 failed: GitHub clone validation.");

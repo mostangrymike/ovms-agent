@@ -13,9 +13,9 @@ The following files are intentionally historical snapshots and should be read in
 - `M262_RECONCILIATION.MD`;
 - `M273_RECONCILIATION.MD` through `M279_RECONCILIATION.MD`;
 - `PARITY_AUDIT_M252.MD` through `PARITY_AUDIT_M260.MD`; and
-- `CODEX_PARITY.MD`, the parity specification frozen/reconciled through M260 with its stated August 2026 baseline.
+- `PARITY_PARITY.MD`, the parity specification frozen/reconciled through M260 with its stated August 2026 baseline.
 
-Terms such as `current baseline`, `authoritative`, `VAX-green`, or `current Codex CLI` inside those files refer to the historical scope/date of that audit unless the file explicitly says otherwise. They are **not** the current OVMS Agent operating/release state.
+Terms such as `current baseline`, `authoritative`, `VAX-green`, or `current reference CLI` inside those files refer to the historical scope/date of that audit unless the file explicitly says otherwise. They are **not** the current OVMS Agent operating/release state.
 
 Do not retroactively rewrite historical acceptance evidence solely to match later platform terminology or product behavior. If a historical statement was factually wrong even for its original milestone, correct it with an explicit note rather than silently modernizing it.
 

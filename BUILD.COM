@@ -1031,7 +1031,7 @@ $     GOTO FINISH
 $ ENDIF
 $
 $!-----------------------------------------------------------
-$! Build M227 Codex-parity foundation bundle test.
+$! Build M227 CLI-parity foundation bundle test.
 $!-----------------------------------------------------------
 $ CC/OBJECT=[.BUILD]M227_PARITY_TEST.OBJ -
 /STANDARD=RELAXED_ANSI89 -

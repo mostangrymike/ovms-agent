@@ -2,7 +2,7 @@
 
 **Baseline:** `main` merge `91447df` (M253 post-merge validated)
 
-This audit reconciles Phase 3 of `doc/codex_parity.md` against the live repository before adding new execution-mode behavior.
+This audit reconciles Phase 3 of `doc/parity_spec.md` against the live repository before adding new execution-mode behavior.
 
 ## Validated baseline
 

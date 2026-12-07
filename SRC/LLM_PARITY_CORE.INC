@@ -1510,7 +1510,7 @@ int llm_parity_text(char *output, size_t output_size)
 
     written = snprintf(
         output, output_size,
-        "OVMS Agent Codex-parity status\n"
+        "OVMS Agent CLI-parity status\n"
         "------------------------------\n"
         "Agent loop:           available\n"
         "Read tools:           available\n"
@@ -1578,7 +1578,7 @@ int llm_final_parity_text(char *output, size_t output_size)
 
     written = snprintf(
         output, output_size,
-        "OVMS Agent final Codex parity report\n"
+        "OVMS Agent final CLI parity report\n"
         "===================================\n"
         "Scope: practical local coding-agent behavior on OpenVMS\n"
         "Result: practical parity achieved with documented adaptations\n"
@@ -1633,7 +1633,7 @@ int llm_final_parity_text(char *output, size_t output_size)
         "IDE/desktop-app integration:   not applicable\n"
         "Unix shell completion:         not applicable\n"
         "Windows sandbox setup:         not applicable\n"
-        "Codex cloud handoff:           external service, not local core\n"
+        "Cloud agent handoff:           external service, not local core\n"
         "Image attachment UI:           external client concern\n"
         "\n"
         "OpenVMS adaptation boundary\n"

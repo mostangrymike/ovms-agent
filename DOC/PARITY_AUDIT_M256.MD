@@ -28,7 +28,7 @@ The working tree was clean and synchronized with `origin/main`.
 
 ## Authoritative Phase 5 target
 
-Before M256 reconciliation, `doc/codex_parity.md` kept CAP-023 and CP-018 PARTIAL.
+Before M256 reconciliation, `doc/parity_spec.md` kept CAP-023 and CP-018 PARTIAL.
 
 CP-018 requires restart/resume of an unfinished task with:
 

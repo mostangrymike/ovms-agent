@@ -154,7 +154,7 @@ Therefore:
 - **CP-019 Project instructions -> VERIFIED**
 - **Phase 6 - Project instructions and configuration -> COMPLETE**
 
-This does not change CAP-025, CAP-026, CAP-027, or CP-020. Practical Codex parity is not yet complete.
+This does not change CAP-025, CAP-026, CAP-027, or CP-020. Practical CLI parity is not yet complete.
 
 ## VAX compatibility audit
 

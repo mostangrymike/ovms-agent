@@ -3,7 +3,7 @@
 **Current baseline:** `main` merge `6464d7a` (M252.2 validated)
 
 This audit refreshes the older M160 parity matrix against the live source. It does
-not replace `doc/codex_parity.md`; it records later capability work and the next
+not replace `doc/parity_spec.md`; it records later capability work and the next
 confirmed Phase 2 gap.
 
 ## Reclassified capabilities

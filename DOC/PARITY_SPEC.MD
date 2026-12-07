@@ -1,16 +1,16 @@
-# OVMS Agent Practical Codex CLI Parity Specification
+# OVMS Agent Practical Agent CLI Parity Specification
 
 **Document status:** Authoritative parity specification, M260 reconciled
 **Baseline date:** 15 August 2026
 **Target platform:** OpenVMS V7.2 VAX and later
-**Reference:** Current open-source Codex CLI behavior
+**Reference:** Current open-source reference CLI behavior
 
 ---
 
 # Purpose
 
 This document defines the requirements for practical behavioral parity between
-OVMS Agent and the current open-source Codex CLI.
+OVMS Agent and the current open-source reference CLI.
 
 Parity means that OVMS Agent can complete the core local repository-engineering
 workflows expected from a modern coding agent. It does not require identical
@@ -30,7 +30,7 @@ test is **VERIFIED**.
 1. Parity is based on observable behavior and outcomes.
 2. Claims must be supported by source code, repeatable commands, automated tests,
    build logs, or recorded regression results.
-3. OVMS Agent does not need to reproduce Codex CLI command names.
+3. OVMS Agent does not need to reproduce reference CLI command names.
 4. OpenVMS-native mechanisms are preferred over artificial POSIX emulation.
 5. Safety boundaries must be explicit and testable.
 6. A capability is not VERIFIED merely because a command or function exists.
@@ -149,7 +149,7 @@ Model-facing tools may use project-relative paths such as:
 
 ```
 SRC/COMMAND.C
-DOC/CODEX_PARITY.MD
+DOC/PARITY_SPEC.MD
 ```
 
 The OVMS Agent path layer is responsible for resolving them safely to OpenVMS
@@ -288,7 +288,7 @@ range after the original lines have been verified.
 **Pass condition:** AGENT/CREATE creates a previously nonexistent project file
 only after displaying the proposed content and receiving approval.
 
-**Evidence:** Creation of DOC/CODEX_PARITY.MD through create_file.
+**Evidence:** Creation of DOC/PARITY_SPEC.MD through create_file.
 
 ## CP-008 - Atomic multi-file transaction
 
@@ -535,7 +535,7 @@ Validated through M260 release-candidate and canonical-main OpenVMS evidence.
 
 # Definition of done
 
-Practical Codex CLI parity implementation and validation criteria are satisfied when all of the following are true:
+Practical reference CLI parity implementation and validation criteria are satisfied when all of the following are true:
 
 1. Every required CAP item is VERIFIED.
 2. CP-001 through CP-020 are all VERIFIED.

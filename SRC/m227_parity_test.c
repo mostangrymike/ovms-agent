@@ -126,6 +126,6 @@ int main(void)
 
     settings_test_path(NULL);
     remove_all(TEST_SETTINGS);
-    (void)puts("Codex parity foundation bundle test passed.");
+    (void)puts("CLI parity foundation bundle test passed.");
     return EXIT_SUCCESS;
 }

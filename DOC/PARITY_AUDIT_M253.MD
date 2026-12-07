@@ -2,7 +2,7 @@
 
 **Baseline:** `main` merge `0efa5bd` (M252.3 post-merge validated)
 
-This audit records the parity state after completion of the M252 guarded file-operation series. Its purpose is to reconcile the authoritative M160-era `doc/codex_parity.md` matrix with capabilities and evidence that now exist in the repository, while keeping unproven acceptance requirements explicitly open.
+This audit records the parity state after completion of the M252 guarded file-operation series. Its purpose is to reconcile the authoritative M160-era `doc/parity_spec.md` matrix with capabilities and evidence that now exist in the repository, while keeping unproven acceptance requirements explicitly open.
 
 ## Canonical M252 result
 
@@ -100,7 +100,7 @@ Phase 2 is evidence-complete. The authoritative parity matrix can now mark CAP-0
 
 ## Remaining M253 work
 
-1. Update `doc/codex_parity.md` for CAP-008, CAP-009, CAP-010, CAP-011, CP-016, and Phase 2 completion.
+1. Update `doc/parity_spec.md` for CAP-008, CAP-009, CAP-010, CAP-011, CP-016, and Phase 2 completion.
 2. Keep later-phase stale entries conservative until their own acceptance conditions are reviewed.
 3. Run normal build plus `@BUILD_M253` after the documentation reconciliation.
 4. Use the resulting authoritative matrix to select the next genuine parity gap.

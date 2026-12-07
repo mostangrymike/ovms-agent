@@ -8,7 +8,7 @@ Phase 9 is the final practical-parity validation gate. No product behavior is ad
 
 ## Authoritative Phase 9 checklist
 
-The authoritative `doc/codex_parity.md` requires:
+The authoritative `doc/parity_spec.md` requires:
 
 1. run CP-001 through CP-020 on a clean checkout;
 2. run all rollback and RMS-format regressions;
@@ -93,7 +93,7 @@ After the successful release-candidate and canonical-main M260 runs:
 - every automated parity, transaction, rollback, RMS-format, network/external-tool, session, project-instruction, repair, and image-input driver invoked by M260 passed;
 - no required capability remains PARTIAL, MISSING, or UNKNOWN;
 - Phase 9 automated and canonical validation is COMPLETE;
-- practical Codex CLI parity criteria are satisfied, pending only publication of a real Git tag on the final reconciled canonical commit.
+- practical reference CLI parity criteria are satisfied, pending only publication of a real Git tag on the final reconciled canonical commit.
 
 ## Compatibility
 

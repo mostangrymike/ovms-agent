@@ -1222,12 +1222,12 @@
 
 4 AGENT_PARITY
  Command: AGENT/PARITY
- Performs: Shows legacy Codex-parity capability status.
+ Performs: Shows legacy CLI-parity capability status.
  Use when: Reviewing historical capability-gap coverage.
 
 4 AGENT_PARITY_FINAL
  Command: AGENT/PARITY/FINAL
- Performs: Shows the final practical Codex-parity report.
+ Performs: Shows the final practical CLI-parity report.
  Use when: You want the consolidated parity assessment.
 
 3 GITHUB
