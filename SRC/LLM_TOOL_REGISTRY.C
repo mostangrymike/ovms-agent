@@ -5,6 +5,7 @@
 #include "llm_internal.h"
 #include "LLM_TOOL_REGISTRY.H"
 #include "LLM_M312_SEARCH.INC"
+#include "DISCOVERY.H"
 
 static const llm_tool_descriptor tool_registry[] = {
     { "list_directory", LLM_TOOL_LIST_DIRECTORY, 1, 0, 0, 0 },
@@ -16,6 +17,8 @@ static const llm_tool_descriptor tool_registry[] = {
     { "create_file", LLM_TOOL_CREATE_FILE, 0, 1, 1, 0 },
     { "run_build", LLM_TOOL_RUN_BUILD, 0, 0, 0, 1 },
     { "build_source", LLM_TOOL_BUILD_SOURCE, 0, 0, 0, 1 },
+    { "subagent", LLM_TOOL_SUBAGENT, 0, 0, 0, 0 },
+    { "load_skill", LLM_TOOL_LOAD_SKILL, 1, 0, 0, 0 },
     { NULL, 0, 0, 0, 0, 0 }
 };
 
@@ -268,6 +271,31 @@ char *llm_tool_execute_read(
         );
         free(display_path);
         free(display_pattern);
+        break;
+    }
+
+    case LLM_TOOL_LOAD_SKILL:
+    {
+        char *name;
+        char body[DISCOVERY_BODY_MAX];
+
+        name = extract_string_argument(arguments, "name");
+        if (name == NULL || *name == '\0') {
+            free(name);
+            tool_output = make_tool_error(
+                "load_skill requires a skill name", NULL);
+            break;
+        }
+
+        if (!discovery_skill_body(name, body, sizeof(body))) {
+            tool_output = make_tool_error(
+                "Unknown or unreadable skill", name);
+        } else {
+            tool_output = llm_duplicate_text(body);
+        }
+
+        (void)printf("Tool executed: load_skill %s\n", name);
+        free(name);
         break;
     }
 

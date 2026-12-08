@@ -239,19 +239,6 @@ static int prepare_depth(const char *pattern)
                       child_text);
 }
 
-static int write_word_file(const char *path)
-{
-    return write_text(
-        path,
-        "project standalone\n"
-        "project_grep identifier\n"
-        "projects plural\n"
-        "myproject prefixed\n"
-        "(project) punctuation\n"
-        "PROJECT uppercase\n"
-    );
-}
-
 static char *read_output(const char *path)
 {
     FILE *file;
@@ -827,42 +814,6 @@ static int verify_depth_output(const char *zero_output,
            contains_ignore_case(one_output, "M200_DEPTH_CHILD.C") &&
            contains_ignore_case(one_output, "2 matches found.") &&
            count_text(one_output, pattern) == 2UL;
-}
-
-static int verify_word_output(
-    const char *insensitive_output,
-    const char *sensitive_output)
-{
-    if (insensitive_output == NULL ||
-        sensitive_output == NULL) {
-        return 0;
-    }
-
-    if (strstr(insensitive_output,
-               "M201_GREP_WORD.TXT:1:") == NULL ||
-        strstr(insensitive_output,
-               "M201_GREP_WORD.TXT:5:") == NULL ||
-        strstr(insensitive_output,
-               "M201_GREP_WORD.TXT:6:") == NULL ||
-        strstr(insensitive_output,
-               "project_grep identifier") != NULL ||
-        strstr(insensitive_output,
-               "projects plural") != NULL ||
-        strstr(insensitive_output,
-               "myproject prefixed") != NULL ||
-        strstr(insensitive_output,
-               "3 matches found.") == NULL) {
-        return 0;
-    }
-
-    return strstr(sensitive_output,
-                  "M201_GREP_WORD.TXT:1:") != NULL &&
-           strstr(sensitive_output,
-                  "M201_GREP_WORD.TXT:5:") != NULL &&
-           strstr(sensitive_output,
-                  "M201_GREP_WORD.TXT:6:") == NULL &&
-           strstr(sensitive_output,
-                  "2 matches found.") != NULL;
 }
 
 int main(void)

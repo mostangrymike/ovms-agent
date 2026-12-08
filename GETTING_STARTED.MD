@@ -242,7 +242,8 @@ Enter the command, continue entering the request, and terminate the input with:
 For example:
 
 ```text
-AGENT "Analyze this project.
+AGENT
+Analyze this project.
 
 Identify the programming languages, build system, major modules,
 entry points, dependencies, and tests.
@@ -288,7 +289,8 @@ Once OVMS Agent is running, begin with a planning request rather than immediatel
 For example:
 
 ```text
-AGENT "I want to create a new OpenVMS application.
+AGENT
+I want to create a new OpenVMS application.
 
 First inspect the current project directory.
 
@@ -361,7 +363,8 @@ Start OVMS Agent and initially ask it to inspect rather than modify the project.
 For example:
 
 ```text
-AGENT "Inspect this project.
+AGENT
+Inspect this project.
 
 Do not modify any files.
 
@@ -428,7 +431,8 @@ When examining unfamiliar software, begin with an inspection-only request.
 A good first request is:
 
 ```text
-AGENT "Analyze this project without modifying any files.
+AGENT
+Analyze this project without modifying any files.
 
 Identify:
 
@@ -463,7 +467,8 @@ After the initial inspection, ask the agent to investigate the build.
 For example:
 
 ```text
-AGENT "Determine how this project is built.
+AGENT
+Determine how this project is built.
 
 Do not modify any files yet.
 
@@ -492,7 +497,8 @@ Suppose a build produces compiler errors.
 A useful request is:
 
 ```text
-AGENT "Investigate the compiler errors from the last build.
+AGENT
+Investigate the compiler errors from the last build.
 
 Explain the root cause first.
 
@@ -663,7 +669,8 @@ Try this workflow on an existing project.
 First:
 
 ```text
-AGENT "Analyze this project without modifying anything.
+AGENT
+Analyze this project without modifying anything.
 
 Explain the directory structure, languages, build system,
 entry points, tests, and dependencies.
@@ -674,7 +681,8 @@ entry points, tests, and dependencies.
 Then:
 
 ```text
-AGENT "Determine how to build and test this project on OpenVMS.
+AGENT
+Determine how to build and test this project on OpenVMS.
 
 Do not modify anything.
 
@@ -686,7 +694,8 @@ Report any missing dependencies or toolchain problems.
 Then:
 
 ```text
-AGENT "Review this project for likely bugs, portability problems,
+AGENT
+Review this project for likely bugs, portability problems,
 unsafe assumptions, and missing tests.
 
 Do not modify anything.
@@ -784,7 +793,8 @@ AGENT "Fix this project."
 prefer:
 
 ```text
-AGENT "Investigate why the current build fails.
+AGENT
+Investigate why the current build fails.
 
 Use the compiler diagnostics as evidence.
 
@@ -801,7 +811,8 @@ For implementation work, describe what must remain unchanged as well as what sho
 For example:
 
 ```text
-AGENT "Add the requested feature.
+AGENT
+Add the requested feature.
 
 Preserve the existing command syntax and output unless a change
 is required for the feature.
@@ -874,7 +885,8 @@ Let the agent inspect the actual compiler diagnostics.
 For example:
 
 ```text
-AGENT "Analyze the most recent compiler failure.
+AGENT
+Analyze the most recent compiler failure.
 
 Do not modify files.
 
@@ -909,7 +921,8 @@ When analyzing a project from someone else:
 A useful first request is:
 
 ```text
-AGENT "Inspect this downloaded project for me.
+AGENT
+Inspect this downloaded project for me.
 
 Do not modify files and do not execute its build yet.
 

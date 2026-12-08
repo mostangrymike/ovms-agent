@@ -301,6 +301,39 @@ void llm_agent_ctx_reset(void)
     llm_agent_ctx_recent_valid = 0;
 }
 
+static char llm_agent_ctx_saved[LLM_AGENT_CTX_MAX];
+static size_t llm_agent_ctx_saved_used;
+static int llm_agent_ctx_saved_valid;
+
+int llm_agent_ctx_push(void)
+{
+    if (llm_agent_ctx_saved_valid) {
+        return 0;
+    }
+
+    (void)memcpy(llm_agent_ctx_saved,
+                 llm_agent_ctx_buf,
+                 llm_agent_ctx_used + 1U);
+    llm_agent_ctx_saved_used = llm_agent_ctx_used;
+    llm_agent_ctx_saved_valid = 1;
+    llm_agent_ctx_reset();
+    return 1;
+}
+
+int llm_agent_ctx_pop(void)
+{
+    if (!llm_agent_ctx_saved_valid) {
+        return 0;
+    }
+
+    (void)memcpy(llm_agent_ctx_buf,
+                 llm_agent_ctx_saved,
+                 llm_agent_ctx_saved_used + 1U);
+    llm_agent_ctx_used = llm_agent_ctx_saved_used;
+    llm_agent_ctx_saved_valid = 0;
+    return 1;
+}
+
 int llm_agent_ctx_add_items(const char *items_json)
 {
     size_t saved;

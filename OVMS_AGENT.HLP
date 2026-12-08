@@ -7,11 +7,12 @@
 
  The source is intended to be loaded into an OpenVMS HELP library with the
  OpenVMS Librarian.  M282 acceptance validates the exact Librarian syntax and
- representative lookups on the canonical VAX system.
+ representative lookups on the canonical acceptance system.
 
  Additional information available:
   INTRODUCTION   How to choose among the major command families.
   SETTINGS       Persistent configuration and legacy logical overrides.
+  DISCOVERY      File-based agents, skills, and user commands.
   COMMANDS       Complete interactive command reference.
   SAFETY         Choosing read-only, workspace, full, and bounded automation.
 
@@ -56,6 +57,39 @@
  workspace repair/build behavior and never turns FULL-gated external work or
  arbitrary DCL into automatic work.
 
+2 DISCOVERY
+ File-based agents, skills, and user commands are read at startup and refreshed
+ by RELOAD. The project directory is scanned first, then the user root, and a
+ project definition with the same name replaces the user definition.
+
+ Agents:
+   AGENTS/NAME.MD              project agent definitions
+   SYS$LOGIN:[AGENTS]NAME.MD   user agent definitions
+
+ Skills (one directory per skill containing SKILL.MD):
+   SKILLS/NAME/SKILL.MD
+   SYS$LOGIN:[SKILLS.NAME]SKILL.MD
+
+ User commands:
+   COMMANDS/NAME.MD
+   SYS$LOGIN:[COMMANDS]NAME.MD
+
+ Definitions may begin with a front matter block delimited by --- lines. The
+ block uses key: value or key=value lines. Agent keys are name, description,
+ tools, and approval. Skill keys are name and description. Command keys are
+ name, description, and agent. The body after the block is the agent or skill
+ instruction text, or the command body. Command bodies replace $ARGUMENTS with
+ the entered arguments. When a command names an agent, the expanded body is
+ run through DELEGATE for that agent.
+
+ Invalid definitions are rejected individually. RELOAD reports the file and
+ line in the discovery diagnostics and leaves the remaining definitions usable.
+
+ Subagents are read-only. A child receives only read tools, cannot call another
+ subagent, and cannot widen the parent approval or write policy. Delegation is
+ limited to one level, six tool turns, a 2048-byte prompt, and a 4096-byte
+ result. Each child prompt and result is appended to OVMS_AGENT_SUBAGENT.DAT.
+
 2 SETTINGS
  Command forms:
    SETTINGS
@@ -65,19 +99,28 @@
    SETTINGS TOGGLE guarded_writes|dcl_execution|streaming
    SETTINGS RESET
    SETTINGS RELOAD
+   SETTINGS DIAGNOSTICS
 
  Use SETTINGS with no arguments for the numbered interactive menu.  Use SHOW
  for a noninteractive snapshot, GET when troubleshooting or scripts need one
  value, SET for an explicit saved value, TOGGLE for Boolean settings, RESET to
- restore saved defaults, and RELOAD after the settings file was changed outside
- the current process.
+ restore saved defaults, RELOAD after the settings file was changed outside
+ the current process, and DIAGNOSTICS to print the last configuration-file
+ diagnostic.
 
  Saved settings normally come from SYS$LOGIN:OVMS_AGENT_SETTINGS.DAT.  A
- defined legacy logical takes precedence for settings that have one.  SETTINGS
- shows the effective source and warns when a saved value is changed while a
- legacy logical still overrides it.  streaming has no enable logical; defining
- OVMS_AGENT_NOSTREAM only forces blocking transport and does not become the
- saved streaming value.
+ project file named OVMS_AGENT_SETTINGS.DAT in the current directory is read
+ after the user file and overrides it.  A defined legacy logical takes
+ precedence for settings that have one.  Both files are reloaded automatically
+ when they change; an invalid file is reported by DIAGNOSTICS and the previous
+ values stay active.  SETTINGS shows the effective source and warns when a
+ saved value is changed while a legacy logical still overrides it.  streaming
+ has no enable logical; defining OVMS_AGENT_NOSTREAM only forces blocking
+ transport and does not become the saved streaming value.
+
+ Two settings are configuration-file only: instructions and references hold
+ comma-separated path lists.  Files listed in instructions are appended to the
+ project instruction context, and references are listed in the agent prompt.
 
  Interactive menu:
    1  guarded_writes
@@ -351,7 +394,7 @@
  Use when: EXIT is more natural to you; it has the same effect as QUIT.
 
 4 SETTINGS_CMD
- Command: SETTINGS [SHOW|GET name|SET name value|TOGGLE name|RESET|RELOAD]
+ Command: SETTINGS [SHOW|GET name|SET name value|TOGGLE name|RESET|RELOAD|DIAGNOSTICS]
  Performs: Views or changes persistent OVMS Agent settings.
  Use when: Configuring normal behavior instead of defining legacy logical names.
  See the SETTINGS topic for every individual setting.
@@ -1450,6 +1493,28 @@
  Command: AGENT/INSTRUCTIONS/RELOAD
  Performs: Reloads project instructions from disk.
  Use when: Instruction files changed and future agent runs should use them immediately.
+
+4 DELEGATE
+ Command: DELEGATE agent :: prompt
+ Performs: Runs one discovered read-only subagent in an isolated context and
+ prints its bounded result.
+ Use when: A narrow exploration or review should not consume the parent
+ conversation, or a user-defined command names an agent.
+
+4 SKILLS
+ Command: SKILLS
+ Performs: Lists discovered skills with their descriptions.
+ Use when: Checking which project or user skills the model can load.
+
+4 SKILLS_SHOW
+ Command: SKILLS/SHOW name
+ Performs: Shows the full body of one discovered skill.
+ Use when: Inspecting exactly what a skill will add to the conversation.
+
+4 RELOAD
+ Command: RELOAD
+ Performs: Reloads settings and rediscovery of agents, skills, and commands.
+ Use when: A definition file changed and the running session should see it.
 
 4 PROJECT_MAP
  Command: AGENT/PROJECT/MAP

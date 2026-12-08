@@ -1,4 +1,5 @@
 #include "llm_internal.h"
+#include "SETTINGS.H"
 
 #define LLM_INSTR_FILE "OVMS_AGENT_INSTRUCTIONS.TXT"
 #define LLM_INSTR_MAX 4096U
@@ -11,6 +12,81 @@ static char llm_instr_test_path[LLM_INSTR_PATH];
 static size_t llm_instr_bytes = 0U;
 static int llm_instr_state = 0;
 static int llm_instr_truncated = 0;
+
+static void llm_instr_put(size_t *used, int ch)
+{
+    if (*used + 1U < sizeof(llm_instr_data)) {
+        llm_instr_data[(*used)++] = (char)ch;
+    } else {
+        llm_instr_truncated = 1;
+    }
+}
+
+static void llm_instr_puts(size_t *used, const char *text)
+{
+    while (text != NULL && *text != '\0') {
+        llm_instr_put(used, *text++);
+    }
+}
+
+/*
+ * Append files listed in the layered "instructions" setting.  Each file is
+ * bounded by markers so the model can tell configured files apart.
+ */
+static void llm_instr_extra(size_t *used)
+{
+    const char *configured;
+    char list[1024];
+    char *token;
+
+    configured = settings_get("instructions");
+    if (configured == NULL || *configured == '\0') {
+        return;
+    }
+
+    (void)strncpy(list, configured, sizeof(list) - 1U);
+    list[sizeof(list) - 1U] = '\0';
+
+    token = strtok(list, ",;");
+    while (token != NULL) {
+        char path[LLM_INSTR_PATH];
+        FILE *file;
+        size_t length;
+        int ch;
+
+        while (*token == ' ' || *token == '\t') {
+            ++token;
+        }
+        length = strlen(token);
+        while (length > 0U &&
+               (token[length - 1U] == ' ' ||
+                token[length - 1U] == '\t')) {
+            token[--length] = '\0';
+        }
+
+        if (length > 0U && length < sizeof(path)) {
+            (void)strncpy(path, token, sizeof(path) - 1U);
+            path[sizeof(path) - 1U] = '\0';
+            file = fopen(path, "r");
+            if (file != NULL) {
+                llm_instr_puts(used,
+                               "\n\n--- CONFIGURED INSTRUCTIONS: ");
+                llm_instr_puts(used, path);
+                llm_instr_puts(used, " ---\n");
+                while ((ch = fgetc(file)) != EOF) {
+                    if (ch != '\r') {
+                        llm_instr_put(used, ch);
+                    }
+                }
+                (void)fclose(file);
+                llm_instr_puts(used,
+                               "\n--- END CONFIGURED INSTRUCTIONS ---");
+            }
+        }
+
+        token = strtok(NULL, ",;");
+    }
+}
 
 static int llm_instr_make_path(const agent_state *state,
                                   char *output,
@@ -93,35 +169,29 @@ static int llm_instr_load(const agent_state *state)
         sizeof(llm_instr_file) - 1U
     ] = '\0';
 
+    used = 0U;
     file = fopen(path, "r");
 
-    if (file == NULL) {
-        llm_instr_state = 1;
-        return 1;
-    }
-
-    used = 0U;
-
-    while ((ch = fgetc(file)) != EOF) {
-        if (used + 1U < sizeof(llm_instr_data)) {
+    if (file != NULL) {
+        while ((ch = fgetc(file)) != EOF) {
             if (ch == '\r') {
                 continue;
             }
-            llm_instr_data[used++] = (char)ch;
-        } else {
-            llm_instr_truncated = 1;
+            llm_instr_put(&used, ch);
         }
-    }
 
-    if (ferror(file)) {
+        if (ferror(file)) {
+            (void)fclose(file);
+            llm_instr_state = -1;
+            llm_instr_data[0] = '\0';
+            llm_instr_bytes = 0U;
+            return 0;
+        }
+
         (void)fclose(file);
-        llm_instr_state = -1;
-        llm_instr_data[0] = '\0';
-        llm_instr_bytes = 0U;
-        return 0;
     }
 
-    (void)fclose(file);
+    llm_instr_extra(&used);
 
     while (used > 0U &&
            (llm_instr_data[used - 1U] == '\n' ||
@@ -132,7 +202,7 @@ static int llm_instr_load(const agent_state *state)
 
     llm_instr_data[used] = '\0';
     llm_instr_bytes = used;
-    llm_instr_state = 2;
+    llm_instr_state = used > 0U ? 2 : 1;
 
     return 1;
 }
@@ -152,11 +222,29 @@ int llm_instr_reload_base(const agent_state *state)
     return llm_instr_load(state);
 }
 
+static void llm_instr_append_text(char *buffer,
+                                  size_t size,
+                                  const char *text)
+{
+    size_t used;
+
+    if (buffer == NULL || size == 0U || text == NULL) {
+        return;
+    }
+
+    used = strlen(buffer);
+    if (used + 1U < size) {
+        (void)strncat(buffer, text, size - used - 1U);
+    }
+}
+
 int llm_instr_compose_base(const agent_state *state,
                          const char *goal,
                          char *output,
                          size_t output_size)
 {
+    static char context[LLM_INSTR_PROMPT];
+    const char *references;
     int written;
 
     if (goal == NULL || *goal == '\0' ||
@@ -168,26 +256,34 @@ int llm_instr_compose_base(const agent_state *state,
         return 0;
     }
 
-    if (llm_instr_state != 2 ||
-        llm_instr_bytes == 0U) {
-        written = snprintf(
-            output, output_size, "%s", goal
-        );
-        return written >= 0 &&
-               (size_t)written < output_size;
+    context[0] = '\0';
+
+    if (llm_instr_state == 2 && llm_instr_bytes > 0U) {
+        llm_instr_append_text(
+            context, sizeof(context),
+            "PROJECT INSTRUCTIONS\n--------------------\n");
+        llm_instr_append_text(context, sizeof(context), llm_instr_data);
+        llm_instr_append_text(context, sizeof(context), "\n\n");
     }
 
-    written = snprintf(
-        output, output_size,
-        "PROJECT INSTRUCTIONS\n"
-        "--------------------\n"
-        "%s\n\n"
-        "CURRENT REQUEST\n"
-        "---------------\n"
-        "%s",
-        llm_instr_data,
-        goal
-    );
+    references = settings_get("references");
+    if (references != NULL && *references != '\0') {
+        llm_instr_append_text(
+            context, sizeof(context),
+            "PROJECT REFERENCES\n------------------\n");
+        llm_instr_append_text(context, sizeof(context), references);
+        llm_instr_append_text(context, sizeof(context), "\n\n");
+    }
+
+    if (context[0] == '\0') {
+        written = snprintf(output, output_size, "%s", goal);
+    } else {
+        written = snprintf(output, output_size,
+                           "%sCURRENT REQUEST\n"
+                           "---------------\n"
+                           "%s",
+                           context, goal);
+    }
 
     return written >= 0 &&
            (size_t)written < output_size;

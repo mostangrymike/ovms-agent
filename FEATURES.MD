@@ -1,6 +1,6 @@
 # OVMS Agent Features
 
-This file is a plain-language catalog of capabilities present in the current promoted product through **M316**. M316 is the latest native-green code milestone and adds native C build-profile support plus compiler/interpreter diagnostic normalization and OpenVMS/POSIX-aware build-stage status handling.
+This file is a plain-language catalog of OVMS Agent capabilities as implemented on `main`. Milestone history and current work live in `CHANGELOG.MD`.
 
 ## Project inspection and context
 
@@ -10,11 +10,19 @@ COBOL files ending in `.COB`, `.COBOL`, or `.CBL` are recognized as source; `.CP
 
 ## Interactive settings
 
-`SETTINGS` provides persistent user configuration for guarded writes, DCL execution, active provider/model, maximum output tokens, approval policy, network allow/deny lists, autonomous turns, autonomous write limits, and optional LLM streaming presentation.
+`SETTINGS` provides persistent configuration for guarded writes, DCL execution, active provider/model, maximum output tokens, approval policy, network allow/deny lists, autonomous turns, autonomous write limits, and optional LLM streaming presentation.
 
-Ordinary settings live in `SYS$LOGIN:OVMS_AGENT_SETTINGS.DAT`; provider/model state remains in `SYS$LOGIN:OVMS_AGENT_CONFIG.DAT`. Supported legacy `OVMS_AGENT_*` logical names retain higher precedence and are reported as overrides where a setting has such a logical. M300's `streaming` setting intentionally has no new enable logical.
+Ordinary settings are layered: the user file `SYS$LOGIN:OVMS_AGENT_SETTINGS.DAT` loads first, then `OVMS_AGENT_SETTINGS.DAT` in the current project directory overrides it. Provider/model state remains in `SYS$LOGIN:OVMS_AGENT_CONFIG.DAT`. Supported legacy `OVMS_AGENT_*` logical names retain higher precedence and are reported as overrides where a setting has such a logical. M300's `streaming` setting intentionally has no new enable logical. The configuration-file-only `instructions` and `references` settings hold comma-separated path lists.
 
-Noninteractive forms include `SETTINGS SHOW`, `GET`, `SET`, `TOGGLE`, `RESET`, and `RELOAD`.
+Noninteractive forms include `SETTINGS SHOW`, `GET`, `SET`, `TOGGLE`, `RESET`, `RELOAD`, and `DIAGNOSTICS`.
+
+## Discovered agents, skills, and commands
+
+Agent definitions are read from project `AGENTS/` and user `SYS$LOGIN:[AGENTS]`; skills from `SKILLS/<name>/SKILL.MD`; user commands from `COMMANDS/`. Project definitions override user definitions with the same name. Files use optional `---` front matter, are refreshed by `RELOAD`, and invalid definitions are rejected individually with file/line diagnostics while the rest stay usable. Command bodies substitute `$ARGUMENTS` and may route through a named agent. `SKILLS`, `SKILLS/SHOW`, and `DELEGATE agent :: prompt` expose the same data interactively.
+
+## Read-only subagents
+
+The `subagent` tool runs one discovered agent in an isolated context with the parent context and goal saved and restored. Children receive only read tools, cannot nest subagents, and cannot widen approval or write policy. Limits are one delegation level, six tool turns, a 2048-byte prompt, and a 4096-byte result. Prompts and results are appended to `OVMS_AGENT_SUBAGENT.DAT` and recorded in the session transcript.
 
 ## Native multiline prompt and goal input
 

@@ -940,6 +940,7 @@ static void command_settings(agent_state *state,
     char *value;
     char *extra;
     int kind;
+    const char *diagnostic;
 
     if (arguments == NULL || *arguments == '\0') {
         set_interactive(state);
@@ -1037,8 +1038,23 @@ static void command_settings(agent_state *state,
         return;
     }
 
+    if (set_equal_ci(verb, "DIAGNOSTICS")) {
+        extra = command_next_argument(&cursor);
+        if (extra != NULL) {
+            (void)puts("Usage: SETTINGS DIAGNOSTICS");
+            return;
+        }
+        diagnostic = settings_diagnostics();
+        if (diagnostic == NULL || *diagnostic == '\0') {
+            (void)puts("No configuration diagnostics.");
+        } else {
+            (void)printf("Configuration diagnostic: %s\n", diagnostic);
+        }
+        return;
+    }
+
     (void)puts(
-        "Usage: SETTINGS [SHOW|GET name|SET name value|TOGGLE name|RESET|RELOAD]"
+        "Usage: SETTINGS [SHOW|GET name|SET name value|TOGGLE name|RESET|RELOAD|DIAGNOSTICS]"
     );
 }
 

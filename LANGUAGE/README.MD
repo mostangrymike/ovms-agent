@@ -52,6 +52,7 @@ M289 added guarded `build_source` execution using `.BUILD` profiles. The tool is
 
 Shipped profiles cover:
 
+- C;
 - MACRO32;
 - Fortran;
 - COBOL;

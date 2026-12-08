@@ -6,7 +6,27 @@ The changelog is maintained from M278 forward. Earlier history remains available
 
 ## Unreleased
 
-No additional user-visible product changes are currently recorded beyond M316 below.
+## M318 — Skills and user-defined commands
+
+- Added file-based skill discovery in project `SKILLS/` and user `SYS$LOGIN:[SKILLS]`. Each skill is a directory containing `SKILL.MD` with optional front matter; the skill list is presented in the agent prompt and the body is loaded on demand through the read-only `load_skill` tool.
+- Added user command files in project `COMMANDS/` and user `SYS$LOGIN:[COMMANDS]`. The body substitutes `$ARGUMENTS` and an optional `agent` key routes the expanded body through `DELEGATE`.
+- Added `SKILLS`, `SKILLS/SHOW`, and `RELOAD` commands. Invalid definitions are rejected individually and reported with file and line diagnostics.
+- Added a discovery regression covering precedence, rejection, skill loading, and command expansion.
+
+## M317 — File-based agents and subagent delegation
+
+- Added file-based agent definitions in project `AGENTS/` and user `SYS$LOGIN:[AGENTS]`, with `name`, `description`, `tools`, `approval`, and instruction body front matter. Built-in `explore` and `general` agents are available when no file overrides them.
+- Added the read-only `subagent` tool and `DELEGATE` command. A child runs in an isolated context with the parent context and goal saved and restored around it.
+- Children receive only read tools, cannot nest subagents, and cannot widen the parent approval or write policy. Limits are one level, six tool turns, a 2048-byte prompt, and a 4096-byte result.
+- Child prompts and results are persisted to `OVMS_AGENT_SUBAGENT.DAT` and recorded in the session transcript.
+- Added an M317 regression covering project/user precedence, tool restriction, both built-in delegation paths, invalid-definition rejection, and transcript persistence.
+
+## M321 — Layered text configuration
+
+- Added layered text settings: a user file (`SYS$LOGIN:OVMS_AGENT_SETTINGS.DAT`) loads first, then the project file (`OVMS_AGENT_SETTINGS.DAT`) in the current directory, so project values override user values. In-process command values still override both until saved or a forced reload.
+- Added automatic reload when either file changes (modification time and size). An invalid file is rejected as a whole, the previous values stay active, and `SETTINGS DIAGNOSTICS` reports the file and line for the problem.
+- Added `instructions` and `references` list settings. Instruction files are appended to the project instruction context, and references are listed in the agent prompt.
+- Added an M321 regression that covers layering, rollback, live reload, and runtime precedence. HELP, ARCHITECTURE, and the changelog were updated with the settings contract.
 
 ## M316 — Native compiler diagnostic normalization
 

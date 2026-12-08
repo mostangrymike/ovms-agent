@@ -4,7 +4,7 @@ OVMS Agent is a native OpenVMS agentic programming assistant. Its architecture i
 
 The current canonical native acceptance host is **OpenVMS V9.2-3 x86-64**. Historical DEC C/VAX compatibility remains an explicit source/linker constraint where applicable.
 
-Current documentation is synchronized through **M316**. M316 is the latest native-green code milestone and adds native C build-profile support plus normalized compiler/interpreter diagnostics and centralized OpenVMS/POSIX-aware build-stage status semantics.
+Milestone history and current status live in `CHANGELOG.MD`. This document describes the current subsystem model.
 
 ## High-level structure
 
@@ -119,8 +119,45 @@ M314 fixes the optional SSE child-completion contract on OpenVMS by compiling th
 Ordinary settings:
 
 ```text
-SYS$LOGIN:OVMS_AGENT_SETTINGS.DAT
+SYS$LOGIN:OVMS_AGENT_SETTINGS.DAT          user settings
+OVMS_AGENT_SETTINGS.DAT                   project settings (current directory)
 ```
+
+The project file is read after the user file and overrides it; legacy
+logicals override both, and an in-process `SETTINGS SET` value overrides the
+files until it is saved or a forced reload runs. Both files use the same
+`key=value` syntax, are reloaded automatically when their modification time or
+size changes, and are validated line by line. An invalid file is rejected as a
+whole: the previous values stay active and `SETTINGS DIAGNOSTICS` reports the
+file and line. The `instructions` and `references` keys hold comma-separated
+path lists consumed by the instruction context and the agent prompt.
+
+## Discovered agents, skills, and commands
+
+```text
+AGENTS/NAME.MD                 project agent definitions
+SYS$LOGIN:[AGENTS]NAME.MD      user agent definitions
+SKILLS/NAME/SKILL.MD           project skills
+SYS$LOGIN:[SKILLS.NAME]SKILL.MD user skills
+COMMANDS/NAME.MD               project user commands
+SYS$LOGIN:[COMMANDS]NAME.MD    user commands
+```
+
+`SRC/DISCOVERY.C` scans the project directory first and then the user root.
+A project definition replaces a user definition with the same name. Files may
+start with a `---` front matter block of `key: value` or `key=value` lines.
+Invalid or oversized definitions are rejected individually and reported by
+`RELOAD`; the rest stay usable. `SRC/COMMAND_DISCOVERED.C` registers command
+files as live commands, and command bodies substitute `$ARGUMENTS`.
+
+Subagents run through `SRC/LLM_SUBAGENT.C` in an isolated request context. The
+parent's context and goal are saved and restored; the child receives only the
+read-only tool set, cannot call another subagent, and therefore can only tighten
+the parent policy. Limits are one delegation level, six tool turns, a 2048-byte
+prompt, and a 4096-byte returned result. Child prompts and results are appended
+to `OVMS_AGENT_SUBAGENT.DAT`, and the existing session transcript records the
+delegation. Skills are listed in the agent instructions and loaded on demand by
+the read-only `load_skill` tool.
 
 Provider profiles:
 

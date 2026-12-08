@@ -427,147 +427,6 @@ static void symbol_clean_line(char *line,
     }
 }
 
-static int symbol_extract_candidate(
-    const char *line,
-    char *symbol,
-    size_t symbol_size,
-    const char **name_position_out)
-{
-    const char *position;
-    const char *after;
-    const char *last_candidate;
-    char last_name[SYMBOL_NAME_SIZE];
-
-    position = line;
-    last_candidate = NULL;
-    last_name[0] = '\0';
-
-    while (*position != '\0') {
-        const char *start;
-        size_t length;
-
-        while (*position != '\0' &&
-               !(isalpha((unsigned char)*position) ||
-                 *position == '_')) {
-            ++position;
-        }
-
-        if (*position == '\0') {
-            break;
-        }
-
-        start = position++;
-        while (symbol_is_identifier_char(
-                   (unsigned char)*position)) {
-            ++position;
-        }
-
-        length = (size_t)(position - start);
-        if (length == 0U || length >= sizeof(last_name)) {
-            continue;
-        }
-
-        (void)memcpy(last_name, start, length);
-        last_name[length] = '\0';
-
-        if (symbol_is_keyword(last_name)) {
-            continue;
-        }
-
-        after = position;
-        while (*after != '\0' &&
-               isspace((unsigned char)*after)) {
-            ++after;
-        }
-
-        if (*after == '(') {
-            last_candidate = start;
-        }
-    }
-
-    if (last_candidate == NULL ||
-        last_name[0] == '\0' ||
-        strlen(last_name) >= symbol_size) {
-        return 0;
-    }
-
-    (void)strcpy(symbol, last_name);
-    if (name_position_out != NULL) {
-        *name_position_out = last_candidate;
-    }
-
-    return 1;
-}
-
-static int symbol_candidate_is_definition(
-    const char *line,
-    const char *name_position,
-    const char *symbol)
-{
-    const char *before;
-    const char *after;
-    const char *close_paren;
-    const char *brace;
-    const char *semicolon;
-
-    before = name_position;
-    while (before > line &&
-           isspace((unsigned char)before[-1])) {
-        --before;
-    }
-
-    /*
-     * A top-level function definition must have declaration text before the
-     * name. This rejects continuation-line calls and expression calls.
-     */
-    if (before == line) {
-        return 0;
-    }
-
-    after = name_position + strlen(symbol);
-    while (*after != '\0' &&
-           isspace((unsigned char)*after)) {
-        ++after;
-    }
-
-    if (*after != '(') {
-        return 0;
-    }
-
-    close_paren = strrchr(after, ')');
-    if (close_paren == NULL) {
-        return 0;
-    }
-
-    brace = strchr(close_paren, '{');
-    semicolon = strchr(close_paren, ';');
-
-    return brace != NULL &&
-           (semicolon == NULL || brace < semicolon);
-}
-
-static int symbol_candidate_is_member_call(
-    const char *line,
-    const char *name_position)
-{
-    const char *before;
-
-    before = name_position;
-    while (before > line &&
-           isspace((unsigned char)before[-1])) {
-        --before;
-    }
-
-    if (before >= line + 2 &&
-        before[-2] == '-' &&
-        before[-1] == '>') {
-        return 1;
-    }
-
-    return before > line &&
-           before[-1] == '.';
-}
-
 typedef struct symbol_scan_state {
     unsigned int brace_depth;
     unsigned int paren_depth;
@@ -7536,45 +7395,6 @@ typedef struct extract_preview_context {
     unsigned int has_preprocessor;
 } extract_preview_context;
 
-static int extract_parse_range(
-    const char *text,
-    unsigned long *start_line,
-    unsigned long *end_line)
-{
-    char *end_pointer;
-    unsigned long start_value;
-    unsigned long end_value;
-
-    if (text == NULL ||
-        start_line == NULL ||
-        end_line == NULL) {
-        return 0;
-    }
-
-    start_value = strtoul(text, &end_pointer, 10);
-
-    if (end_pointer == text ||
-        *end_pointer != ':') {
-        return 0;
-    }
-
-    end_value = strtoul(
-        end_pointer + 1,
-        &end_pointer,
-        10
-    );
-
-    if (*end_pointer != '\0' ||
-        start_value == 0UL ||
-        end_value < start_value) {
-        return 0;
-    }
-
-    *start_line = start_value;
-    *end_line = end_value;
-    return 1;
-}
-
 static int extract_find_containing_function(
     const char *path,
     unsigned long start_line,
@@ -7699,7 +7519,7 @@ static void extract_analyze_line(
               while (symbol_is_identifier_char((unsigned char)*label_end)) {
                   ++label_end;
               }
-              while (*label_end == ' ' || *label_end == '\\t') {
+              while (*label_end == ' ' || *label_end == '\t') {
                   ++label_end;
               }
               if (*label_end == ':') {
@@ -8676,12 +8496,6 @@ static void extract_recover_local_types(
     }
 
     (void)fclose(file);
-}
-
-static int extract_type_is_pointer(const char *type_name)
-{
-    return type_name != NULL &&
-           strchr(type_name, '*') != NULL;
 }
 
 static void extract_print_parameter(
@@ -14176,50 +13990,6 @@ static int move_header_contains_declaration(
     return 0;
 }
 
-static int move_shared_declaration_exists(
-    const char *symbol)
-{
-    DIR *directory;
-    struct dirent *entry;
-
-    directory = symbol_source_opendir();
-
-    if (directory == NULL) {
-        return 0;
-    }
-
-    while ((entry = readdir(directory)) != NULL) {
-        char path[SYMBOL_PATH_SIZE];
-        size_t length;
-
-        length = strlen(entry->d_name);
-
-        if (length < 3U ||
-            entry->d_name[length - 2U] != '.' ||
-            (entry->d_name[length - 1U] != 'h' &&
-             entry->d_name[length - 1U] != 'H')) {
-            continue;
-        }
-
-        if (!symbol_source_path(
-                path,
-                sizeof(path),
-                entry->d_name)) {
-            continue;
-        }
-
-        if (move_header_contains_declaration(
-                path,
-                symbol)) {
-            (void)closedir(directory);
-            return 1;
-        }
-    }
-
-    (void)closedir(directory);
-    return 0;
-}
-
 
 typedef struct move_identifier_usage {
     move_string_list identifiers;
@@ -14572,28 +14342,6 @@ static void move_compute_required_includes(
     }
 
     info->source_includes = required;
-}
-
-static int move_destination_has_required_includes(
-    const move_function_info *info)
-{
-    unsigned int index;
-
-    for (index = 0U;
-         index < info->source_includes.used;
-         ++index) {
-        const char *include_name;
-
-        include_name = info->source_includes.values[index];
-
-        if (!move_list_contains(
-                &info->destination_includes,
-                include_name)) {
-            return 0;
-        }
-    }
-
-    return 1;
 }
 
 static int move_dependencies_are_external(
@@ -16664,7 +16412,6 @@ static int declaration_fix_collect(
 
     for (index = 0U; index < table.used; ++index) {
         declaration_order_function *entry;
-        unsigned long visible_line;
         declaration_fix_item *item;
 
         entry = &table.entries[index];
@@ -16672,9 +16419,6 @@ static int declaration_fix_collect(
         if (!entry->is_static) {
             continue;
         }
-
-        visible_line =
-            declaration_order_visible_line(entry);
 
         if (!declaration_order_is_failure(entry)) {
             continue;

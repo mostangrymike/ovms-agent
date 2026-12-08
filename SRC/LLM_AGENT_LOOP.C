@@ -4,6 +4,8 @@
 
 #include "llm_internal.h"
 #include "LLM_PROMPTS.H"
+#include "LLM_SUBAGENT.H"
+#include "DISCOVERY.H"
 
 
 static char *write_prompt_rules(const char *base)
@@ -29,6 +31,30 @@ static char *write_prompt_rules(const char *base)
 
     (void)strcpy(combined, base);
     (void)strcat(combined, rule);
+    return combined;
+}
+
+static char *with_discovery(const char *base)
+{
+    char extension[4096];
+    char *combined;
+    size_t size;
+
+    if (!discovery_prompt_text(extension, sizeof(extension))) {
+        return llm_duplicate_text(base != NULL ? base : "");
+    }
+
+    size = (base != NULL ? strlen(base) : 0U) + strlen(extension) + 1U;
+    combined = (char *)malloc(size);
+    if (combined == NULL) {
+        return NULL;
+    }
+
+    combined[0] = '\0';
+    if (base != NULL) {
+        (void)strcpy(combined, base);
+    }
+    (void)strcat(combined, extension);
     return combined;
 }
 
@@ -118,6 +144,15 @@ void llm_agent_mode(agent_state *state,
         instructions = owned_instructions;
     } else {
         instructions = llm_prompt_read_only();
+    }
+
+    {
+        char *extended = with_discovery(instructions);
+        if (extended != NULL) {
+            free(owned_instructions);
+            owned_instructions = extended;
+            instructions = owned_instructions;
+        }
     }
 
     previous_id = NULL;
@@ -281,6 +316,33 @@ void llm_agent_mode(agent_state *state,
                 tool_output != NULL ? "ok" : "error",
                 tool_output != NULL ?
                     tool_output : "Unable to normalize tool output."
+            );
+        } else if (strcmp(name, "subagent") == 0) {
+            char *raw_output;
+
+            raw_output = llm_subagent_run(state, arguments);
+
+            tool_output = llm_result_make(
+                name,
+                raw_output != NULL ? "ok" : "error",
+                "read",
+                raw_output != NULL ? 1 : 0,
+                arguments,
+                raw_output != NULL ? raw_output : "No subagent output."
+            );
+
+            if (tool_output == NULL && raw_output != NULL) {
+                tool_output = raw_output;
+                raw_output = NULL;
+            }
+
+            free(raw_output);
+
+            llm_tx_model_result(
+                name,
+                tool_output != NULL ? "ok" : "error",
+                tool_output != NULL ?
+                    tool_output : "Unable to normalize subagent output."
             );
         } else if (allow_write &&
                    strcmp(name, "structured_patch") == 0 &&
