@@ -14,7 +14,7 @@
 #define SETTINGS_VALUE_MAX 1024U
 #define SETTINGS_PATH_MAX 1024U
 #define SETTINGS_DIAG_MAX 512U
-#define SETTINGS_ENTRY_MAX 16U
+#define SETTINGS_ENTRY_MAX 32U
 
 typedef enum {
     SETTINGS_SOURCE_DEFAULT = 0,
@@ -54,7 +54,11 @@ static setting_entry setting_entries[] = {
     { "lsp_timeout", "10", "", 0, SETTINGS_SOURCE_DEFAULT },
     { "formatter_enabled", "OFF", "", 0, SETTINGS_SOURCE_DEFAULT },
     { "formatter_command", "", "", 0, SETTINGS_SOURCE_DEFAULT },
-    { "formatter_timeout", "10", "", 0, SETTINGS_SOURCE_DEFAULT }
+    { "formatter_timeout", "10", "", 0, SETTINGS_SOURCE_DEFAULT },
+    { "server_port", "8080", "", 0, SETTINGS_SOURCE_DEFAULT },
+    { "server_token", "", "", 0, SETTINGS_SOURCE_DEFAULT },
+    { "share_endpoint", "", "", 0, SETTINGS_SOURCE_DEFAULT },
+    { "share_token", "", "", 0, SETTINGS_SOURCE_DEFAULT }
 };
 
 static int settings_loaded;

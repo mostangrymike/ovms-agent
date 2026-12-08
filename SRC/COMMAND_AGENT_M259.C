@@ -20,6 +20,8 @@
 #include "LLM_SUBAGENT.H"
 #include "AGENT_SNAPSHOT.H"
 #include "LSP_CLIENT.H"
+#include "SERVER_HTTP.H"
+#include "SETTINGS.H"
 
 #include "command_agent_execute_dry.inc"
 static void command_agent_approve(
@@ -41,6 +43,12 @@ void command_agent_lsp_diag(agent_state *state,
                             const char *arguments);
 void command_agent_format(agent_state *state,
                           const char *arguments);
+void command_server_start(agent_state *state,
+                          const char *arguments);
+void command_agent_share(agent_state *state,
+                         const char *arguments);
+
+int llm_net_check(const char *url, char *detail, size_t detail_size);
 
 void command_agent_repair_status(
     agent_state *state,
@@ -443,6 +451,8 @@ static const command_entry agent_commands[] = {
     { "AGENT/SNAPSHOTS/PURGE", "Delete all command snapshots for this session", command_agent_snap_purge },
     { "AGENT/LSP/DIAGNOSTICS", "Collect configured LSP diagnostics for one file: AGENT/LSP/DIAGNOSTICS path", command_agent_lsp_diag },
     { "AGENT/FORMAT", "Run the configured formatter on one file: AGENT/FORMAT path", command_agent_format },
+    { "SERVER/START", "Start the read-only HTTP API on localhost: SERVER/START [port]", command_server_start },
+    { "AGENT/SESSION/SHARE", "Upload one redacted session export: AGENT/SESSION/SHARE id", command_agent_share },
     { "AGENT/PROJECT/MAP", "Show bounded repository map", command_agent_project_map },
     { "AGENT/PROJECT/FILES", "Show bounded repository file inventory", command_agent_project_files },
     { "AGENT/PROJECT/SOURCES", "Show likely source files", command_agent_project_src },
@@ -981,6 +991,162 @@ void command_agent_format(agent_state *state, const char *arguments)
     }
 
     (void)fputs(output, stdout);
+}
+
+static int command_server_list(char *output, size_t output_size)
+{
+    return llm_session_list_text(output, output_size);
+}
+
+static int command_server_show(const char *id,
+                               char *output,
+                               size_t output_size)
+{
+    return llm_session_show_text(id, output, output_size);
+}
+
+static int command_server_hist(const char *id,
+                               char *output,
+                               size_t output_size)
+{
+    return llm_session_hist_text(id, output, output_size);
+}
+
+void command_server_start(agent_state *state, const char *arguments)
+{
+    server_http_source source;
+    const char *token;
+    long port;
+    char *end;
+
+    (void)state;
+
+    token = settings_effective_text("server_token", NULL, "");
+    if (token == NULL || *token == '\0') {
+        (void)puts(
+            "server_token is not configured. Set it with "
+            "SETTINGS SET server_token value.");
+        return;
+    }
+
+    port = settings_effective_long(
+        "server_port", NULL, 8080L, 1L, 65535L);
+    if (arguments != NULL && *arguments != '\0') {
+        end = NULL;
+        port = strtol(arguments, &end, 10);
+        if (end == arguments || *end != '\0' ||
+            port < 1L || port > 65535L) {
+            (void)puts("Usage: SERVER/START [port]");
+            return;
+        }
+    }
+
+    source.list_sessions = command_server_list;
+    source.show_session = command_server_show;
+    source.session_transcript = command_server_hist;
+
+    if (!server_http_run((unsigned short)port, token, &source, 0)) {
+        (void)puts("Unable to start the read-only HTTP API.");
+    }
+}
+
+void command_agent_share(agent_state *state, const char *arguments)
+{
+    char id[32];
+    char export_arguments[128];
+    char detail[256];
+    const char *endpoint;
+    const char *token;
+    FILE *config;
+    long status;
+    int ok;
+
+    (void)state;
+
+    if (strcmp(llm_approval_name(), "full") != 0) {
+        (void)puts("AGENT/SESSION/SHARE requires full approval.");
+        return;
+    }
+
+    if (arguments == NULL ||
+        sscanf(arguments, "%31s", id) != 1) {
+        (void)puts("Usage: AGENT/SESSION/SHARE id");
+        return;
+    }
+
+    endpoint = settings_effective_text("share_endpoint", NULL, "");
+    token = settings_effective_text("share_token", NULL, "");
+
+    if (endpoint == NULL || *endpoint == '\0' ||
+        token == NULL || *token == '\0') {
+        (void)puts(
+            "share_endpoint and share_token must be configured.");
+        return;
+    }
+
+    if (strchr(endpoint, '"') != NULL ||
+        strchr(endpoint, '\n') != NULL ||
+        strchr(token, '"') != NULL ||
+        strchr(token, '\n') != NULL) {
+        (void)puts("Share configuration contains unsupported characters.");
+        return;
+    }
+
+    if (!llm_net_check(endpoint, detail, sizeof(detail))) {
+        (void)printf("Network policy refused share: %s\n", detail);
+        return;
+    }
+
+    while (remove("OVMS_AGENT_SHARE.TMP") == 0) {
+    }
+    while (remove("OVMS_AGENT_SHARE.CFG") == 0) {
+    }
+
+    (void)snprintf(export_arguments, sizeof(export_arguments),
+                   "%s OVMS_AGENT_SHARE.TMP", id);
+
+    if (!llm_session_export(export_arguments)) {
+        (void)puts("Unable to create the redacted session export.");
+        return;
+    }
+
+    config = fopen("OVMS_AGENT_SHARE.CFG", "w");
+    if (config == NULL) {
+        (void)puts("Unable to create the share configuration.");
+        return;
+    }
+
+    ok = fprintf(
+        config,
+        "url = \"%s\"\n"
+        "header = \"Authorization: Bearer %s\"\n"
+        "request = \"POST\"\n"
+        "data-binary = \"@OVMS_AGENT_SHARE.TMP\"\n",
+        endpoint, token) > 0;
+    if (fclose(config) != 0) {
+        ok = 0;
+    }
+
+    if (!ok) {
+        (void)puts("Unable to write the share configuration.");
+        return;
+    }
+
+    (void)system(
+        "SET PROTECTION=(S:RWED,O:RWED,G:RE,W:RE) OVMS_AGENT_SHARE.CFG");
+    status = system(
+        "curl --silent --show-error --config OVMS_AGENT_SHARE.CFG");
+
+    while (remove("OVMS_AGENT_SHARE.CFG") == 0) {
+    }
+    while (remove("OVMS_AGENT_SHARE.TMP") == 0) {
+    }
+
+    if ((status & 1) != 0) {
+        (void)puts("Session shared.");
+    } else {
+        (void)puts("Share upload failed.");
+    }
 }
 
 void command_agent_project_map(agent_state *state, const char *arguments)

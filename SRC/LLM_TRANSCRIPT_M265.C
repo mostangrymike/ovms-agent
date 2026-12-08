@@ -4,6 +4,7 @@
 #define llm_tool_run_cmd llm_tool_run_cmd_base
 #include "llm_internal.h"
 #include "command_internal.h"
+#include "SESSION_EXPORT.H"
 
 #define LLM_TRANSCRIPT_FILE "OVMS_AGENT_TRANSCRIPT.DAT"
 #define LLM_TRANSCRIPT_PATH_MAX 256U
@@ -991,9 +992,13 @@ int llm_session_export(const char *arguments)
 {
     char session[32];
     char path[256];
-    char output[32768];
+    static char metadata[8192];
+    static char transcript[32768];
+    static char formatted[65536];
+    const char *extension;
     FILE *probe;
     FILE *file;
+    int ok;
 
     if (!llm_tx_split(
             arguments, session, sizeof(session),
@@ -1013,8 +1018,31 @@ int llm_session_export(const char *arguments)
         return 0;
     }
 
-    if (!llm_session_hist_text(
-            session, output, sizeof(output))) {
+    if (!llm_session_show_text(
+            session, metadata, sizeof(metadata)) ||
+        !llm_session_hist_text(
+            session, transcript, sizeof(transcript))) {
+        return 0;
+    }
+
+    extension = strrchr(path, '.');
+    if (extension != NULL &&
+        (llm_contains_ignore_case(extension, ".MD"))) {
+        ok = session_export_markdown(
+            session, metadata, transcript,
+            formatted, sizeof(formatted));
+    } else if (extension != NULL &&
+               (llm_contains_ignore_case(extension, ".HTML") ||
+                llm_contains_ignore_case(extension, ".HTM"))) {
+        ok = session_export_html(
+            session, metadata, transcript,
+            formatted, sizeof(formatted));
+    } else {
+        ok = session_redact_text(
+            transcript, formatted, sizeof(formatted));
+    }
+
+    if (!ok) {
         return 0;
     }
 
@@ -1024,7 +1052,7 @@ int llm_session_export(const char *arguments)
         return 0;
     }
 
-    if (fputs(output, file) == EOF) {
+    if (fputs(formatted, file) == EOF) {
         (void)fclose(file);
         return 0;
     }

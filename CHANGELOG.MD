@@ -6,6 +6,14 @@ The changelog is maintained from M278 forward. Earlier history remains available
 
 ## Unreleased
 
+## M322 — Session export/sharing and read-only HTTP API
+
+- Extended `AGENT/SESSION/EXPORT` to write redacted Markdown (`.MD`), HTML (`.HTML`/`.HTM`), or plain text, removing credential-looking fields, bearer values, and known token prefixes.
+- Added `SRC/SERVER_HTTP.C`, a GET-only HTTP API over native OpenVMS TCP/IP sockets bound to `127.0.0.1` with bearer-token authentication: `/health`, `/sessions`, `/sessions/<id>`, and `/sessions/<id>/transcript`. No route writes files or runs commands.
+- Added `SERVER/START [port]` plus `server_port` and `server_token` settings.
+- Added explicit `AGENT/SESSION/SHARE <id>` upload using a protected temporary curl configuration file. It requires full approval, a network-policy allow, and `share_endpoint`/`share_token`, and never runs automatically.
+- Added an M322 regression covering socket API authentication and routing plus export redaction, Markdown, HTML, and escaping.
+
 ## M320 — LSP diagnostics and formatter integration
 
 - Added `SRC/LSP_CLIENT.C` with a project LSP server registry (`OVMS_AGENT_LSP.DAT`), framed request construction, bounded one-shot server execution, and diagnostics parsing.

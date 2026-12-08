@@ -344,6 +344,18 @@
  the file that was already written. Both actions stay inside the project root
  because only project-relative paths reach them.
 
+3 SERVER_AND_SHARE
+ Settings:
+   server_port          TCP port for SERVER/START, default 8080
+   server_token         required bearer token for the HTTP API
+   share_endpoint       HTTPS endpoint for AGENT/SESSION/SHARE
+   share_token          bearer token for the share endpoint
+
+ The API binds only to 127.0.0.1. Keep server_token and share_token out of
+ command lines and shared transcripts; SETTINGS masks normal output but the
+ settings file itself is credential-bearing and should stay outside the
+ repository with restrictive protection.
+
 2 COMMANDS
  The command topics are grouped by purpose.  Slash commands are written
  literally in each entry; HELP topic keys use underscores for simple OpenVMS
@@ -1448,9 +1460,32 @@
  Use when: Stored result evidence is intentionally being reset.
 
 4 SESSION_EXPORT
- Command: AGENT/SESSION/EXPORT ...
- Performs: Exports one persistent session transcript.
+ Command: AGENT/SESSION/EXPORT <id> <new-safe-filespec>
+ Performs: Exports one persistent session to a new file. A .MD path writes
+ Markdown, .HTML/.HTM writes HTML, and any other extension writes redacted
+ plain text.
  Use when: Offline review, archival, sharing, or milestone evidence is needed.
+ Notes: Provider tokens, passwords, bearer values, and credential-looking
+   fields are redacted.
+
+4 SESSION_SHARE
+ Command: AGENT/SESSION/SHARE <id>
+ Performs: Exports one session as redacted Markdown and uploads it to the
+ configured share endpoint with curl.
+ Use when: Explicitly sharing a session with an external service.
+ Notes: Requires full approval, a network-policy allow, and configured
+   share_endpoint/share_token.  It never runs automatically.  The token is
+   placed in a protected temporary curl configuration file, not on the command
+   line.
+
+4 SERVER_START
+ Command: SERVER/START [port]
+ Performs: Starts the read-only HTTP API on 127.0.0.1 until interrupted.
+ Use when: A local client needs health, session list, or session read access.
+ Notes: server_token must be configured.  Routes are /health, /sessions,
+   /sessions/<id>, and /sessions/<id>/transcript.  Every route requires
+   Authorization: Bearer <token>; only GET is accepted.  The API performs no
+   writes and runs no commands.  Port defaults to server_port (8080).
 
 4 SESSION_EXEC
  Command: AGENT/SESSION/EXEC <id> [goal]

@@ -99,6 +99,12 @@ Each command that changes project files through guarded writes is recorded as on
 
 `OVMS_AGENT_LSP.DAT` in the project root registers LSP servers by language, file extensions, transport, and command. Diagnostics run as a bounded one-shot LSP batch and are injected into agent tool results as evidence. An optional formatter runs after guarded agent writes. Both require DCL execution, use bounded timeouts, and a formatter failure never loses the written file. `AGENT/LSP/DIAGNOSTICS path` and `AGENT/FORMAT path` run the same actions manually.
 
+## Session export and read-only API
+
+`AGENT/SESSION/EXPORT <id> <path>` writes a redacted session export: Markdown for `.MD`, HTML for `.HTML`/`.HTM`, otherwise plain text. Credential-looking fields, bearer values, and known token prefixes are removed while transcript and tool-result text is preserved.
+
+`SERVER/START [port]` runs a GET-only HTTP API bound to `127.0.0.1` with bearer-token authentication. Routes are `/health`, `/sessions`, `/sessions/<id>`, and `/sessions/<id>/transcript`; there are no write or command routes. `AGENT/SESSION/SHARE <id>` optionally uploads the redacted Markdown export to a configured endpoint only under full approval and network policy.
+
 ## Guarded source changes
 
 OVMS Agent can create and modify project files through guarded OpenVMS-aware paths.

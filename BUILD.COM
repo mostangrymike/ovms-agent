@@ -2187,6 +2187,35 @@ $     GOTO FINISH
 $ ENDIF
 $
 $!-----------------------------------------------------------
+$! M322 read-only HTTP API and session export regression.
+$!-----------------------------------------------------------
+$ CC/OBJECT=[.BUILD]M322_SERVER_TEST.OBJ -
+/STANDARD=RELAXED_ANSI89 -
+/PREFIX_LIBRARY_ENTRIES=ALL_ENTRIES -
+/INCLUDE_DIRECTORY=([.SRC]) -
+[.SRC]M322_SERVER_TEST.C
+$ IF .NOT. $STATUS THEN GOTO COMPILE_ERROR
+$
+$ LINK/EXECUTABLE=[.BUILD]M322_SERVER_TEST.EXE -
+[.BUILD]M322_SERVER_TEST.OBJ, -
+[.BUILD]SERVER_HTTP.OBJ, -
+[.BUILD]SESSION_EXPORT.OBJ
+$ IF .NOT. $STATUS
+$ THEN
+$     FINAL_STATUS = $STATUS
+$     WRITE SYS$OUTPUT "Link failed for M322_SERVER_TEST.EXE."
+$     GOTO FINISH
+$ ENDIF
+$
+$ RUN [.BUILD]M322_SERVER_TEST
+$ IF .NOT. $STATUS
+$ THEN
+$     FINAL_STATUS = $STATUS
+$     WRITE SYS$OUTPUT "Regression test M322_SERVER_TEST.EXE failed."
+$     GOTO FINISH
+$ ENDIF
+$
+$!-----------------------------------------------------------
 $! Publish the verified executable used by @OVMS_AGENT.
 $! Do this only after every regression has passed.
 $!-----------------------------------------------------------
