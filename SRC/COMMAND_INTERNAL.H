@@ -20,11 +20,13 @@ void command_registry_initialize(void);
 const command_entry *command_find(const char *name);
 const command_entry *command_registry_get(size_t index);
 size_t command_registry_count(void);
+int command_registry_contains(const char *name);
 
 void command_register_core(void);
 void command_register_project(void);
 void command_register_agent(void);
 void command_register_symbol(void);
+void command_register_discovered(void);
 
 char *command_next_argument(char **cursor);
 int command_decode_escapes(char *text);

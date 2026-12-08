@@ -15,6 +15,29 @@
 
 static char llm_agent_goal[LLM_AGENT_MODEL_GOAL_MAX];
 
+const char *llm_agent_goal_text(void)
+{
+    return llm_agent_goal;
+}
+
+int llm_agent_goal_assign(const char *goal)
+{
+    size_t length;
+
+    if (goal == NULL) {
+        llm_agent_goal[0] = '\0';
+        return 1;
+    }
+
+    length = strlen(goal);
+    if (length >= sizeof(llm_agent_goal)) {
+        return 0;
+    }
+
+    (void)memcpy(llm_agent_goal, goal, length + 1U);
+    return 1;
+}
+
 int llm_m279_tool_model_ok(const char *url,
                            const char *model)
 {
@@ -195,13 +218,14 @@ int write_create_agent_request(
     return 1;
 }
 
-int write_agent_request_mode(const char *model,
-                             const char *instructions,
-                             const char *user_prompt,
-                             const char *previous_id,
-                             const char *call_id,
-                             const char *tool_output,
-                             int allow_write)
+static int llm_write_agent_request(
+    const char *model,
+    const char *instructions,
+    const char *user_prompt,
+    const char *previous_id,
+    const char *call_id,
+    const char *tool_output,
+    int tool_mode)
 {
     FILE *file;
     char *effective_instructions;
@@ -243,14 +267,16 @@ int write_agent_request_mode(const char *model,
     }
 
     if (success) {
-        if (allow_write) {
+        if (tool_mode == 2) {
+            success = write_subagent_tools(file);
+        } else if (tool_mode == 1) {
             success = write_agent_tools_with_replace(file);
         } else {
             success = write_agent_tools(file);
         }
     }
 
-    if (success && allow_write && call_id != NULL && tool_output != NULL && strstr(tool_output, "\neffect: read\n") != NULL) {
+    if (success && tool_mode == 1 && call_id != NULL && tool_output != NULL && strstr(tool_output, "\neffect: read\n") != NULL) {
         if (fputs(",\"tool_choice\":\"required\"", file) == EOF) {
             success = 0;
         }
@@ -274,8 +300,31 @@ int write_agent_request_mode(const char *model,
         (void)puts("Unable to write complete agent request.");
         return 0;
     }
-
     return 1;
+}
+
+int write_agent_request_mode(const char *model,
+                             const char *instructions,
+                             const char *user_prompt,
+                             const char *previous_id,
+                             const char *call_id,
+                             const char *tool_output,
+                             int allow_write)
+{
+    return llm_write_agent_request(
+        model, instructions, user_prompt, previous_id,
+        call_id, tool_output, allow_write ? 1 : 0);
+}
+
+int write_subagent_request(const char *model,
+                           const char *instructions,
+                           const char *user_prompt,
+                           const char *call_id,
+                           const char *tool_output)
+{
+    return llm_write_agent_request(
+        model, instructions, user_prompt, NULL,
+        call_id, tool_output, 2);
 }
 
 int write_agent_final_request(

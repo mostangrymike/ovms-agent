@@ -12,6 +12,7 @@
  Additional information available:
   INTRODUCTION   How to choose among the major command families.
   SETTINGS       Persistent configuration and legacy logical overrides.
+  DISCOVERY      File-based agents, skills, and user commands.
   COMMANDS       Complete interactive command reference.
   SAFETY         Choosing read-only, workspace, full, and bounded automation.
 
@@ -55,6 +56,39 @@
  AGENT/AUTOPILOT has a hard safety floor.  It is limited to bounded local
  workspace repair/build behavior and never turns FULL-gated external work or
  arbitrary DCL into automatic work.
+
+2 DISCOVERY
+ File-based agents, skills, and user commands are read at startup and refreshed
+ by RELOAD. The project directory is scanned first, then the user root, and a
+ project definition with the same name replaces the user definition.
+
+ Agents:
+   AGENTS/NAME.MD              project agent definitions
+   SYS$LOGIN:[AGENTS]NAME.MD   user agent definitions
+
+ Skills (one directory per skill containing SKILL.MD):
+   SKILLS/NAME/SKILL.MD
+   SYS$LOGIN:[SKILLS.NAME]SKILL.MD
+
+ User commands:
+   COMMANDS/NAME.MD
+   SYS$LOGIN:[COMMANDS]NAME.MD
+
+ Definitions may begin with a front matter block delimited by --- lines. The
+ block uses key: value or key=value lines. Agent keys are name, description,
+ tools, and approval. Skill keys are name and description. Command keys are
+ name, description, and agent. The body after the block is the agent or skill
+ instruction text, or the command body. Command bodies replace $ARGUMENTS with
+ the entered arguments. When a command names an agent, the expanded body is
+ run through DELEGATE for that agent.
+
+ Invalid definitions are rejected individually. RELOAD reports the file and
+ line in the discovery diagnostics and leaves the remaining definitions usable.
+
+ Subagents are read-only. A child receives only read tools, cannot call another
+ subagent, and cannot widen the parent approval or write policy. Delegation is
+ limited to one level, six tool turns, a 2048-byte prompt, and a 4096-byte
+ result. Each child prompt and result is appended to OVMS_AGENT_SUBAGENT.DAT.
 
 2 SETTINGS
  Command forms:
@@ -1459,6 +1493,28 @@
  Command: AGENT/INSTRUCTIONS/RELOAD
  Performs: Reloads project instructions from disk.
  Use when: Instruction files changed and future agent runs should use them immediately.
+
+4 DELEGATE
+ Command: DELEGATE agent :: prompt
+ Performs: Runs one discovered read-only subagent in an isolated context and
+ prints its bounded result.
+ Use when: A narrow exploration or review should not consume the parent
+ conversation, or a user-defined command names an agent.
+
+4 SKILLS
+ Command: SKILLS
+ Performs: Lists discovered skills with their descriptions.
+ Use when: Checking which project or user skills the model can load.
+
+4 SKILLS_SHOW
+ Command: SKILLS/SHOW name
+ Performs: Shows the full body of one discovered skill.
+ Use when: Inspecting exactly what a skill will add to the conversation.
+
+4 RELOAD
+ Command: RELOAD
+ Performs: Reloads settings and rediscovery of agents, skills, and commands.
+ Use when: A definition file changed and the running session should see it.
 
 4 PROJECT_MAP
  Command: AGENT/PROJECT/MAP

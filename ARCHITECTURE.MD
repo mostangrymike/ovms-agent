@@ -132,6 +132,33 @@ whole: the previous values stay active and `SETTINGS DIAGNOSTICS` reports the
 file and line. The `instructions` and `references` keys hold comma-separated
 path lists consumed by the instruction context and the agent prompt.
 
+## Discovered agents, skills, and commands
+
+```text
+AGENTS/NAME.MD                 project agent definitions
+SYS$LOGIN:[AGENTS]NAME.MD      user agent definitions
+SKILLS/NAME/SKILL.MD           project skills
+SYS$LOGIN:[SKILLS.NAME]SKILL.MD user skills
+COMMANDS/NAME.MD               project user commands
+SYS$LOGIN:[COMMANDS]NAME.MD    user commands
+```
+
+`SRC/DISCOVERY.C` scans the project directory first and then the user root.
+A project definition replaces a user definition with the same name. Files may
+start with a `---` front matter block of `key: value` or `key=value` lines.
+Invalid or oversized definitions are rejected individually and reported by
+`RELOAD`; the rest stay usable. `SRC/COMMAND_DISCOVERED.C` registers command
+files as live commands, and command bodies substitute `$ARGUMENTS`.
+
+Subagents run through `SRC/LLM_SUBAGENT.C` in an isolated request context. The
+parent's context and goal are saved and restored; the child receives only the
+read-only tool set, cannot call another subagent, and therefore can only tighten
+the parent policy. Limits are one delegation level, six tool turns, a 2048-byte
+prompt, and a 4096-byte returned result. Child prompts and results are appended
+to `OVMS_AGENT_SUBAGENT.DAT`, and the existing session transcript records the
+delegation. Skills are listed in the agent instructions and loaded on demand by
+the read-only `load_skill` tool.
+
 Provider profiles:
 
 ```text

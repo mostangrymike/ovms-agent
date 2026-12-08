@@ -71,11 +71,54 @@ static int schema_build_source_tool(FILE *file)
     ) != EOF;
 }
 
+static int schema_skill_tool(FILE *file)
+{
+    return fputs(
+        "{\"type\":\"function\",\"name\":\"load_skill\","
+        "\"description\":\"Load the full text of one discovered skill by name.\","
+        "\"parameters\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}},"
+        "\"required\":[\"name\"],\"additionalProperties\":false},\"strict\":true}",
+        file
+    ) != EOF;
+}
+
+static int schema_subagent_tool(FILE *file)
+{
+    return fputs(
+        "{\"type\":\"function\",\"name\":\"subagent\","
+        "\"description\":\"Run one discovered read-only subagent in an isolated context and return its bounded result.\","
+        "\"parameters\":{\"type\":\"object\",\"properties\":{\"agent\":{\"type\":\"string\"},"
+        "\"prompt\":{\"type\":\"string\"}},"
+        "\"required\":[\"agent\",\"prompt\"],\"additionalProperties\":false},\"strict\":true}",
+        file
+    ) != EOF;
+}
+
+static int schema_extension_tools(FILE *file, int include_subagent)
+{
+    if (file == NULL) return 0;
+    if (fputc(',', file) == EOF || !schema_skill_tool(file)) return 0;
+    if (include_subagent) {
+        if (fputc(',', file) == EOF || !schema_subagent_tool(file)) return 0;
+    }
+    return 1;
+}
+
 int write_agent_tools(FILE *file)
 {
     if (file == NULL) return 0;
     if (fputs("\"tools\":[", file) == EOF) return 0;
     if (!schema_read_tools(file)) return 0;
+    if (!schema_extension_tools(file, 1)) return 0;
+    return fputc(']', file) != EOF;
+}
+
+int write_subagent_tools(FILE *file)
+{
+    if (file == NULL) return 0;
+    if (fputs("\"tools\":[", file) == EOF) return 0;
+    if (!schema_read_tools(file)) return 0;
+    if (!schema_extension_tools(file, 0)) return 0;
     return fputc(']', file) != EOF;
 }
 
@@ -84,6 +127,7 @@ int write_agent_tools_atomic(FILE *file)
     if (file == NULL) return 0;
     if (fputs("\"tools\":[", file) == EOF) return 0;
     if (!schema_read_tools(file)) return 0;
+    if (!schema_extension_tools(file, 1)) return 0;
     if (fputc(',', file) == EOF || !schema_patch_tool(file)) return 0;
     if (fputc(',', file) == EOF || !schema_create_tool(file)) return 0;
     if (fputc(',', file) == EOF || !schema_build_source_tool(file)) return 0;
@@ -99,6 +143,7 @@ int write_agent_tools_with_replace(FILE *file)
     if (file == NULL) return 0;
     if (fputs("\"tools\":[", file) == EOF) return 0;
     if (!schema_read_tools(file)) return 0;
+    if (!schema_extension_tools(file, 1)) return 0;
 
     if (fputs(
         ",{\"type\":\"function\",\"name\":\"replace_text\","
@@ -129,6 +174,7 @@ int write_agent_tools_with_create(FILE *file)
     if (file == NULL) return 0;
     if (fputs("\"tools\":[", file) == EOF) return 0;
     if (!schema_read_tools(file)) return 0;
+    if (!schema_extension_tools(file, 1)) return 0;
     if (fputc(',', file) == EOF) return 0;
     if (!schema_create_tool(file)) return 0;
     return fputc(']', file) != EOF;

@@ -5,11 +5,15 @@
 #include "LLM_REPAIR.H"
 #include "LLM_STATE.H"
 #include "llm_internal.h"
+#include "LLM_SUBAGENT.H"
 
 #include "command_agent_execute_dry.inc"
 static void command_agent_approve(
     agent_state *state,
     const char *arguments);
+
+void command_agent_delegate(agent_state *state,
+                            const char *arguments);
 
 void command_agent_repair_status(
     agent_state *state,
@@ -298,6 +302,7 @@ static const command_entry agent_commands[] = {
     { "AGENT/FIX", "Apply one confirmed fix and build: AGENT/FIX goal", command_agent_fix },
     { "AGENT/RETRY", "Retry one supervised fix using prior build diagnostics: AGENT/RETRY goal", command_agent_retry },
     { "AGENT/SELFTEST", "Run non-destructive agent checks", command_agent_selftest },
+    { "DELEGATE", "Run one read-only subagent: DELEGATE agent :: prompt", command_agent_delegate },
     { "AGENT/STATUS", "Show agent capabilities and recent workflow state", command_agent_status },
     { "AGENT/VERIFY", "Run safety checks and a controlled build", command_agent_verify },
     { "AGENT/LOG", "Display the structured local activity log", command_agent_log },
@@ -1191,6 +1196,12 @@ void command_agent_selftest(agent_state *state,
 {
     (void)arguments;
     llm_selftest(state);
+}
+
+void command_agent_delegate(agent_state *state,
+                            const char *arguments)
+{
+    llm_show_subagent_delegate(state, arguments);
 }
 
 void command_agent_retry(agent_state *state,

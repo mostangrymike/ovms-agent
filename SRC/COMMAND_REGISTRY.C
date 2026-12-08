@@ -75,8 +75,26 @@ void command_registry_initialize(void)
     command_register_provider();
     command_register_settings();
     command_register_github();
+    command_register_discovered();
 
     command_registry_ready = 1;
+}
+
+int command_registry_contains(const char *name)
+{
+    size_t index;
+
+    if (name == NULL) {
+        return 0;
+    }
+
+    for (index = 0U; index < command_registry_used; ++index) {
+        if (strcmp(command_registry[index].name, name) == 0) {
+            return 1;
+        }
+    }
+
+    return 0;
 }
 
 const command_entry *command_find(const char *name)
