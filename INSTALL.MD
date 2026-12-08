@@ -56,7 +56,7 @@ The executable is placed under `[.BUILD]`. See `BUILD.MD` for build/acceptance d
 $ @OVMS_AGENT
 ```
 
-`OVMS_AGENT.COM` resolves the checkout/build image, exposes the shipped GitHub bridge and language directory when no explicit override is present, enables the network stream-pipe behavior required by the transport, and runs the image.
+`OVMS_AGENT.COM` resolves the checkout/build image, exposes the shipped GitHub bridge, language directory, and platform knowledge directory when no explicit override is present, enables the network stream-pipe behavior required by the transport, and runs the image.
 
 For release verification:
 
@@ -107,13 +107,13 @@ Run:
 SETTINGS
 ```
 
-Ordinary persistent settings are stored in:
+Ordinary persistent settings are layered. The user file is:
 
 ```text
 SYS$LOGIN:OVMS_AGENT_SETTINGS.DAT
 ```
 
-`OVMS_AGENT.HLP` is the authoritative command/SETTINGS reference.
+A project file named `OVMS_AGENT_SETTINGS.DAT` in the current directory loads after it and overrides user values. `OVMS_AGENT.HLP` is the authoritative command/SETTINGS reference.
 
 ## Optional GitHub integration
 

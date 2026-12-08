@@ -7,7 +7,7 @@
 
  The source is intended to be loaded into an OpenVMS HELP library with the
  OpenVMS Librarian.  M282 acceptance validates the exact Librarian syntax and
- representative lookups on the canonical VAX system.
+ representative lookups on the canonical acceptance system.
 
  Additional information available:
   INTRODUCTION   How to choose among the major command families.

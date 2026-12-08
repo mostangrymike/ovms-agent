@@ -6,6 +6,12 @@
 
 `OPENVMS_GIT_QUIRKS.MD` is a **living operational guide**. Update it when later native evidence changes the accepted OpenVMS Git/RMS/DCL workflow.
 
+These files document behavior that is still current:
+
+- `M299_NATIVE_MULTILINE_INPUT.MD`;
+- `M300_BLOCKING_DEFAULT_TRANSPORT.MD`; and
+- `M301_LARGE_MULTILINE_PROMPTS.MD`.
+
 ## Historical milestone records
 
 The following files are intentionally historical snapshots and should be read in the context of the milestone/baseline named in each document:
@@ -13,7 +19,7 @@ The following files are intentionally historical snapshots and should be read in
 - `M262_RECONCILIATION.MD`;
 - `M273_RECONCILIATION.MD` through `M279_RECONCILIATION.MD`;
 - `PARITY_AUDIT_M252.MD` through `PARITY_AUDIT_M260.MD`; and
-- `PARITY_PARITY.MD`, the parity specification frozen/reconciled through M260 with its stated August 2026 baseline.
+- `PARITY_SPEC.MD`, the parity specification frozen/reconciled through M260 with its stated August 2026 baseline.
 
 Terms such as `current baseline`, `authoritative`, `VAX-green`, or `current reference CLI` inside those files refer to the historical scope/date of that audit unless the file explicitly says otherwise. They are **not** the current OVMS Agent operating/release state.
 

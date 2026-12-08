@@ -7,14 +7,11 @@ New to the project? Start with [`GETTING_STARTED.MD`](GETTING_STARTED.MD) after 
 ## Release and acceptance status
 
 - **Current public release:** `1.0.0`
-- **Latest promoted milestone:** `M316`
-- **Latest native-green code milestone:** `M316`
 - **Canonical native acceptance host:** OpenVMS V9.2-3 x86-64
 - **Primary build procedure:** `BUILD.COM`
 - **Native command reference:** `OVMS_AGENT.HLP`
 - **License:** MIT
-
-M316 adds native C build-profile support plus provider-neutral normalization of compiler/interpreter diagnostics and correct OpenVMS/POSIX-aware build-stage status handling. The exact promoted M316 merge passed focused/full/focused canonical OpenVMS acceptance.
+- **Milestone history and current work:** [`CHANGELOG.MD`](CHANGELOG.MD)
 
 Historical VAX/DEC C compatibility remains an intentional source constraint where it affects external identifiers, C89-era syntax, or linker behavior; it is not the current canonical acceptance host.
 
@@ -58,6 +55,7 @@ OVMS Agent currently provides:
 - bounded blocking provider transport by default, with optional interactive SSE presentation for eligible non-tool text requests;
 - native OpenVMS streaming child-completion handling that avoids false post-response failures while preserving no-duplicate-retry safety;
 - bounded autonomous execution and AUTOPILOT safety controls;
+- file-based agent, skill, and command discovery with isolated read-only subagents;
 - image input and external/MCP tool integration under approval controls; and
 - native-validated language and platform guidance.
 
