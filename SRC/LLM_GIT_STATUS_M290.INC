@@ -305,10 +305,12 @@ static int m290_git_run_to_file(
     const char *arguments,
     const char *output_file)
 {
-    FILE *writer;
     FILE *command;
-    char full[LLM_GIT_LINE_MAX];
+    char cwd[M290_GIT_LINE_MAX];
+    char full[M290_GIT_LINE_MAX];
     char dcl[256];
+    size_t cwd_length;
+    size_t name_length;
     int status;
 
     if (arguments == NULL || *arguments == '\0' ||
@@ -316,24 +318,25 @@ static int m290_git_run_to_file(
         return 0;
     }
 
+    /* The VMS Git port emits a DIRECTORY listing instead of command output
+       when SYS$OUTPUT is a relative name inside a subdirectory, so always
+       redirect to an absolute specification. */
+    name_length = strlen(output_file);
+    if (getcwd(cwd, sizeof(cwd)) == NULL) {
+        return 0;
+    }
+    cwd_length = strlen(cwd);
+    if (cwd_length == 0U ||
+        (cwd[cwd_length - 1U] != ']' && cwd[cwd_length - 1U] != '>') ||
+        cwd_length + name_length + 1U > sizeof(full)) {
+        return 0;
+    }
+    (void)memcpy(full, cwd, cwd_length);
+    (void)memcpy(full + cwd_length, output_file, name_length + 1U);
+
     llm_git_remove(M290_GIT_META_COM);
-    llm_git_remove(output_file);
-
-    writer = fopen(output_file, "w");
-    if (writer == NULL) {
-        return 0;
-    }
-    if (fgetname(writer, full, 1) == NULL) {
-        (void)fclose(writer);
-        llm_git_remove(output_file);
-        return 0;
-    }
-    if (fclose(writer) != 0) {
-        llm_git_remove(output_file);
-        return 0;
-    }
-
     llm_git_remove(full);
+
     command = fopen(M290_GIT_META_COM, "w");
     if (command == NULL) {
         return 0;
@@ -350,7 +353,7 @@ static int m290_git_run_to_file(
             arguments) < 0 ||
         fclose(command) != 0) {
         llm_git_remove(M290_GIT_META_COM);
-        llm_git_remove(output_file);
+        llm_git_remove(full);
         return 0;
     }
 
@@ -363,11 +366,11 @@ static int m290_git_run_to_file(
     llm_git_remove(M290_GIT_META_COM);
 
     if (!ovms_status_success((unsigned long)status)) {
-        llm_git_remove(output_file);
+        llm_git_remove(full);
         return 0;
     }
 
-    return m290_git_ensure_empty_file(output_file);
+    return m290_git_ensure_empty_file(full);
 }
 
 static int m290_git_hash_text_ok(const char *hash)
@@ -385,6 +388,22 @@ static int m290_git_hash_text_ok(const char *hash)
         if (!((ch >= '0' && ch <= '9') ||
               (ch >= 'a' && ch <= 'f') ||
               (ch >= 'A' && ch <= 'F'))) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int m290_git_line_blank(const char *line)
+{
+    size_t index;
+
+    if (line == NULL) {
+        return 1;
+    }
+    for (index = 0U; line[index] != '\0'; ++index) {
+        if (line[index] != ' ' && line[index] != '\t' &&
+            line[index] != '\r' && line[index] != '\n') {
             return 0;
         }
     }
@@ -551,6 +570,9 @@ static int m290_git_cached_kind(
 
     ok = 1;
     while (fgets(line, sizeof(line), file) != NULL) {
+        if (m290_git_line_blank(line)) {
+            continue;
+        }
         if (!m290_git_parse_name_status_line(
                 line,
                 &current_kind,
@@ -595,6 +617,9 @@ static int m290_git_index_contains(
 
     ok = 1;
     while (fgets(line, sizeof(line), file) != NULL) {
+        if (m290_git_line_blank(line)) {
+            continue;
+        }
         if (!m290_git_parse_index_line(
                 line,
                 hash,
@@ -667,6 +692,9 @@ static int m290_git_status_from_index(void)
 
     ok = 1;
     while (fgets(line, sizeof(line), file) != NULL) {
+        if (m290_git_line_blank(line)) {
+            continue;
+        }
         if (!m290_git_parse_index_line(
                 line,
                 index_hash,
@@ -705,6 +733,9 @@ static int m290_git_status_missing_index(void)
 
     ok = 1;
     while (fgets(line, sizeof(line), file) != NULL) {
+        if (m290_git_line_blank(line)) {
+            continue;
+        }
         if (!m290_git_parse_name_status_line(
                 line,
                 &kind,
@@ -749,7 +780,10 @@ static int m290_git_status_untracked(void)
                 line[length - 1U] == '\r')) {
             line[--length] = '\0';
         }
-        if (length == 0U || length >= sizeof(path)) {
+        if (length == 0U) {
+            continue;
+        }
+        if (length >= sizeof(path)) {
             ok = 0;
             break;
         }

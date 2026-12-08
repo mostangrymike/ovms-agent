@@ -30,6 +30,7 @@
 #define M263_GIT_RMS_TMP  "OVMS_AGENT_GIT_RMS.TMP"
 #define M263_GIT_ONE_TMP  "OVMS_AGENT_GIT_ONE.TXT"
 #define M263_GIT_ONE_COM  "OVMS_AGENT_GIT_ONE.COM"
+#define M263_GIT_STREAM_TMP "OVMS_AGENT_GIT_STREAM.TMP"
 #define M290_GIT_TOP_TMP  "OVMS_AGENT_GIT_TOP.TMP"
 
 static int m263_git_path_ok(const char *path)
@@ -122,6 +123,57 @@ static int m263_git_empty_copy(const char *target)
     return fclose(output) == 0;
 }
 
+/* Git cannot hash zero-length VARIABLE record files ("short read while
+   indexing"). DCL output redirection creates such files, so rewrite the
+   capture as a STREAM file before handing it to Git. */
+static int m263_git_stream_normalize(const char *path)
+{
+    FILE *input;
+    FILE *output;
+    char buffer[8192];
+    size_t count;
+    int ok;
+
+    input = fopen(path, "rb");
+    if (input == NULL) {
+        return 0;
+    }
+    llm_git_remove(M263_GIT_STREAM_TMP);
+    output = fopen(M263_GIT_STREAM_TMP, "wb");
+    if (output == NULL) {
+        (void)fclose(input);
+        return 0;
+    }
+
+    ok = 1;
+    while ((count = fread(buffer, 1, sizeof(buffer), input)) > 0U) {
+        if (fwrite(buffer, 1, count, output) != count) {
+            ok = 0;
+            break;
+        }
+    }
+    if (ferror(input)) {
+        ok = 0;
+    }
+    if (fclose(input) != 0) {
+        ok = 0;
+    }
+    if (fclose(output) != 0) {
+        ok = 0;
+    }
+    if (!ok) {
+        llm_git_remove(M263_GIT_STREAM_TMP);
+        return 0;
+    }
+
+    llm_git_remove(path);
+    if (rename(M263_GIT_STREAM_TMP, path) != 0) {
+        llm_git_remove(M263_GIT_STREAM_TMP);
+        return 0;
+    }
+    return 1;
+}
+
 static int m263_git_head_copy(const char *path)
 {
     FILE *command;
@@ -161,7 +213,7 @@ static int m263_git_head_copy(const char *path)
         return 0;
     }
     (void)fclose(check);
-    return 1;
+    return m263_git_stream_normalize(M263_GIT_HEAD_TMP);
 }
 
 static int m263_git_one_diff(const char *path,
