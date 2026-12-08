@@ -242,6 +242,9 @@ static int run_scenario(int second_succeeds)
         return 0;
     }
 
+    /* The repair flow needs an approval policy that permits writes. */
+    (void)putenv("OVMS_AGENT_APPROVAL_POLICY=WORKSPACE");
+
     (void)memset(&state, 0, sizeof(state));
     state.running = 1;
     state.project_root = ".";
