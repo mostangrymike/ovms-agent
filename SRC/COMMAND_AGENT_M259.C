@@ -18,6 +18,7 @@
 #include "LLM_STATE.H"
 #include "llm_internal.h"
 #include "LLM_SUBAGENT.H"
+#include "AGENT_SNAPSHOT.H"
 
 #include "command_agent_execute_dry.inc"
 static void command_agent_approve(
@@ -26,6 +27,15 @@ static void command_agent_approve(
 
 void command_agent_delegate(agent_state *state,
                             const char *arguments);
+
+void command_agent_undo(agent_state *state,
+                        const char *arguments);
+void command_agent_redo(agent_state *state,
+                        const char *arguments);
+void command_agent_snapshots(agent_state *state,
+                             const char *arguments);
+void command_agent_snap_purge(agent_state *state,
+                              const char *arguments);
 
 void command_agent_repair_status(
     agent_state *state,
@@ -422,6 +432,10 @@ static const command_entry agent_commands[] = {
     { "AGENT/INSTRUCTIONS/STATUS", "Show project instruction discovery status", command_agent_instr_status },
     { "AGENT/INSTRUCTIONS/SHOW", "Show loaded project instructions", command_agent_instr_show },
     { "AGENT/INSTRUCTIONS/RELOAD", "Reload project instructions from disk", command_agent_instr_reload },
+    { "AGENT/UNDO", "Restore files from the previous command snapshot", command_agent_undo },
+    { "AGENT/REDO", "Reapply the last undone command snapshot", command_agent_redo },
+    { "AGENT/SNAPSHOTS", "List command snapshots for this session", command_agent_snapshots },
+    { "AGENT/SNAPSHOTS/PURGE", "Delete all command snapshots for this session", command_agent_snap_purge },
     { "AGENT/PROJECT/MAP", "Show bounded repository map", command_agent_project_map },
     { "AGENT/PROJECT/FILES", "Show bounded repository file inventory", command_agent_project_files },
     { "AGENT/PROJECT/SOURCES", "Show likely source files", command_agent_project_src },
@@ -810,6 +824,112 @@ void command_agent_instr_reload(agent_state *state, const char *arguments)
 {
     (void)arguments;
     llm_instr_reload_cmd(state);
+}
+
+static int command_agent_snapshot_confirm(const char *prompt)
+{
+    char answer[32];
+
+    (void)fputs(prompt, stdout);
+    (void)fflush(stdout);
+
+    if (fgets(answer, sizeof(answer), stdin) == NULL) {
+        return 0;
+    }
+
+    return answer[0] == 'y' || answer[0] == 'Y';
+}
+
+void command_agent_undo(agent_state *state, const char *arguments)
+{
+    char preview[8192];
+
+    (void)state;
+
+    if (arguments != NULL && *arguments != '\0') {
+        (void)puts("Usage: AGENT/UNDO");
+        return;
+    }
+
+    if (!agent_snapshot_undo_preview(preview, sizeof(preview))) {
+        (void)fputs(preview, stdout);
+        return;
+    }
+
+    (void)fputs(preview, stdout);
+    if (!command_agent_snapshot_confirm(
+            "Restore this snapshot [y/N]? ")) {
+        (void)puts("Undo cancelled.");
+        return;
+    }
+
+    (void)agent_snapshot_undo_apply(preview, sizeof(preview));
+    (void)fputs(preview, stdout);
+}
+
+void command_agent_redo(agent_state *state, const char *arguments)
+{
+    char preview[8192];
+
+    (void)state;
+
+    if (arguments != NULL && *arguments != '\0') {
+        (void)puts("Usage: AGENT/REDO");
+        return;
+    }
+
+    if (!agent_snapshot_redo_preview(preview, sizeof(preview))) {
+        (void)fputs(preview, stdout);
+        return;
+    }
+
+    (void)fputs(preview, stdout);
+    if (!command_agent_snapshot_confirm(
+            "Reapply this snapshot [y/N]? ")) {
+        (void)puts("Redo cancelled.");
+        return;
+    }
+
+    (void)agent_snapshot_redo_apply(preview, sizeof(preview));
+    (void)fputs(preview, stdout);
+}
+
+void command_agent_snapshots(agent_state *state, const char *arguments)
+{
+    char text[8192];
+
+    (void)state;
+
+    if (arguments != NULL && *arguments != '\0') {
+        (void)puts("Usage: AGENT/SNAPSHOTS");
+        return;
+    }
+
+    (void)agent_snapshot_list_text(text, sizeof(text));
+    (void)fputs(text, stdout);
+}
+
+void command_agent_snap_purge(agent_state *state, const char *arguments)
+{
+    (void)state;
+
+    if (arguments != NULL && *arguments != '\0') {
+        (void)puts("Usage: AGENT/SNAPSHOTS/PURGE");
+        return;
+    }
+
+    if (!command_agent_snapshot_confirm(
+            "Delete all snapshots for this session [y/N]? ")) {
+        (void)puts("Snapshot purge cancelled.");
+        return;
+    }
+
+    if (!agent_snapshot_purge()) {
+        (void)puts("Unable to purge snapshots.");
+        return;
+    }
+
+    (void)puts("Session snapshots purged.");
 }
 
 void command_agent_project_map(agent_state *state, const char *arguments)

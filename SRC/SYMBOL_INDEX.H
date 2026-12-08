@@ -2,6 +2,7 @@
 #define OVMS_AGENT_SYMBOL_INDEX_H
 
 #include "agent.h"
+#include "AGENT_SNAPSHOT.H"
 
 #define SYMBOL_INDEX_FILE "OVMS_AGENT_SYMBOLS.DAT"
 
@@ -990,6 +991,7 @@ static int m279_rename_copy_text(const char *path,
     int status;
 
     m279_rename_remove_temp();
+    (void)agent_snapshot_note(path);
     file = fopen(M279_RENAME_TEMP, "w");
     if (file == NULL) {
         return 0;
@@ -1016,7 +1018,12 @@ static int m279_rename_copy_text(const char *path,
         return 0;
     }
 
-    return m279_rename_get_spec(path, new_spec, new_spec_size);
+    if (!m279_rename_get_spec(path, new_spec, new_spec_size)) {
+        return 0;
+    }
+
+    (void)agent_snapshot_settle(path);
+    return 1;
 }
 
 static int m279_rename_rollback(m279_rename_txn *transaction)

@@ -7,6 +7,7 @@
 #include <errno.h>
 
 #include "rms_write.h"
+#include "AGENT_SNAPSHOT.H"
 
 #define RMS_WRITE_COMMAND_SIZE 1024U
 #define RMS_WRITE_PATH_SIZE 512U
@@ -349,7 +350,25 @@ static int rms_write_records(
     return 1;
 }
 
+static int rms_write_text_file_body(
+    const char *path,
+    const char *text);
+
 int rms_write_text_file(
+    const char *path,
+    const char *text)
+{
+    int ok;
+
+    (void)agent_snapshot_note(path);
+    ok = rms_write_text_file_body(path, text);
+    if (ok) {
+        (void)agent_snapshot_settle(path);
+    }
+    return ok;
+}
+
+static int rms_write_text_file_body(
     const char *path,
     const char *text)
 {
@@ -383,7 +402,25 @@ int rms_write_text_file(
     return close(file_descriptor) == 0;
 }
 
+static int rms_replace_text_file_body(
+    const char *path,
+    const char *text);
+
 int rms_replace_text_file(
+    const char *path,
+    const char *text)
+{
+    int ok;
+
+    (void)agent_snapshot_note(path);
+    ok = rms_replace_text_file_body(path, text);
+    if (ok) {
+        (void)agent_snapshot_settle(path);
+    }
+    return ok;
+}
+
+static int rms_replace_text_file_body(
     const char *path,
     const char *text)
 {

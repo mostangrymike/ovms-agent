@@ -10,6 +10,7 @@
 #include "command_internal.h"
 #include "edit_txn.h"
 #include "util.h"
+#include "AGENT_SNAPSHOT.H"
 
 
 
@@ -715,6 +716,7 @@ void m303_cmd_set_change_approval(
 void command_execute(agent_state *state, char *input)
 {
     const char *approval;
+    int snapshot_started;
 
     if (m303_changeset_apply_input(input)) {
         approval = m303_change_approval_fn != NULL ?
@@ -728,5 +730,9 @@ void command_execute(agent_state *state, char *input)
         }
     }
 
+    snapshot_started = agent_snapshot_command_begin(input);
     m303_command_execute_raw(state, input);
+    if (snapshot_started) {
+        agent_snapshot_command_end();
+    }
 }

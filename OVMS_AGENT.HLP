@@ -1516,6 +1516,34 @@
  Performs: Reloads settings and rediscovery of agents, skills, and commands.
  Use when: A definition file changed and the running session should see it.
 
+4 UNDO
+ Command: AGENT/UNDO
+ Performs: Shows a diff preview of the most recent command snapshot,
+ asks for confirmation, and restores the recorded files to their state
+ before that command.
+ Use when: The last agent or project command changed files and you want
+ the previous content back.
+ Notes: The restore refuses when a recorded file changed again after the
+ snapshot.  Snapshots are per session and bounded to 20 groups of 32 files.
+
+4 REDO
+ Command: AGENT/REDO
+ Performs: Shows a diff preview and, after confirmation, reapplies the
+ most recently undone snapshot.
+ Use when: An undo was correct but you want the change back.
+
+4 SNAPSHOTS
+ Command: AGENT/SNAPSHOTS
+ Performs: Lists snapshot groups for the current session with sequence
+ number, active/undone state, file count, and label.
+ Use when: Choosing what to undo or checking retained history.
+
+4 SNAPSHOTS_PURGE
+ Command: AGENT/SNAPSHOTS/PURGE
+ Performs: Deletes every snapshot group and hold file for the current
+ session after confirmation.
+ Use when: Reclaiming space or discarding undo history.
+
 4 PROJECT_MAP
  Command: AGENT/PROJECT/MAP
  Performs: Shows a bounded repository map.

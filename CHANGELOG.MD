@@ -6,6 +6,13 @@ The changelog is maintained from M278 forward. Earlier history remains available
 
 ## Unreleased
 
+## M319 — Snapshots, undo, and revert
+
+- Added per-command snapshots of files changed by guarded writes. Before/after copies use DCL `COPY` so RMS record formats and attributes are preserved.
+- Added `AGENT/UNDO`, `AGENT/REDO`, `AGENT/SNAPSHOTS`, and `AGENT/SNAPSHOTS/PURGE`, each with diff preview and confirmation before restore.
+- Restores verify the recorded file hash first and refuse when a file changed after the snapshot. Groups are per session, bounded to 20 groups of 32 files, and purgeable.
+- Added an M319 regression covering a three-file capture, undo, redo, preview content, external-change refusal, and purge.
+
 ## M318 — Skills and user-defined commands
 
 - Added file-based skill discovery in project `SKILLS/` and user `SYS$LOGIN:[SKILLS]`. Each skill is a directory containing `SKILL.MD` with optional front matter; the skill list is presented in the agent prompt and the body is loaded on demand through the read-only `load_skill` tool.

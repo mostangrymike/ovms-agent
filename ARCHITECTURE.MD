@@ -80,6 +80,12 @@ Model-invoked `structured_patch` uses a local confirmation path before mutation.
 
 M305 routes direct PATCH replacement through the established RMS-safe replacement primitive rather than a raw byte-stream write. M311 canonicalizes redundant slash `.` components before transaction target-identity/uniqueness decisions while preserving unsafe `..` rejection and distinct-target behavior.
 
+### Command snapshots and undo
+
+`SRC/AGENT_SNAPSHOT.C` records one snapshot group per command. The command dispatcher opens the group, guarded write primitives note each path before it changes and settle it after success, and the group is persisted only when the final file state still matches the captured after state. Rolled-back writes are therefore discarded.
+
+Before and after content are held in DCL `COPY` copies, which preserve RMS record format and file attributes. `AGENT/UNDO` and `AGENT/REDO` verify the current file against the recorded hash before restoring, print a bounded line diff, and require confirmation. A file changed again after the snapshot causes the restore to be refused. Groups are held per session in `OVMS_AGENT_SNAPSHOTS.DAT` with `OVMS_AGENT_SNAP_*.TMP` content files, bounded to 20 groups of 32 files, and can be removed with `AGENT/SNAPSHOTS/PURGE`.
+
 ## LLM/provider layer
 
 The provider-neutral subsystem under `SRC/LLM*` separates generic agent behavior from profile-specific endpoint/model/access-key configuration.

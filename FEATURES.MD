@@ -91,6 +91,10 @@ M314 hardens the optional SSE child-completion path on OpenVMS. The live transpo
 
 M297 hardens plain ASK response handling when a provider returns an incomplete response because `max_output_tokens` was reached before any assistant text was produced. Instead of falling through to the raw provider-response fallback, OVMS Agent emits a bounded diagnostic explaining the exhaustion condition, includes reported output/reasoning token counts when available, and suggests retrying with a larger output budget or a more constrained prompt. Normal successful responses and unrelated provider failures keep their existing behavior.
 
+## Snapshots and undo
+
+Each command that changes project files through guarded writes is recorded as one snapshot group with before/after copies made by DCL `COPY`, so RMS record formats and attributes are preserved. `AGENT/UNDO` and `AGENT/REDO` verify the current file hash, print a bounded line diff, and require confirmation. A file changed after the snapshot causes the restore to be refused. `AGENT/SNAPSHOTS` lists retained groups and `AGENT/SNAPSHOTS/PURGE` removes them. Groups are per session and bounded to 20 groups of 32 files.
+
 ## Guarded source changes
 
 OVMS Agent can create and modify project files through guarded OpenVMS-aware paths.

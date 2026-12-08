@@ -4,6 +4,7 @@
 #include <ctype.h>
 #include "edit_txn.h"
 #include "rms_write.h"
+#include "AGENT_SNAPSHOT.H"
 
 extern char *fgetname(FILE *, char *, ...);
 
@@ -512,6 +513,18 @@ int edit_txn_write(edit_txn *transaction)
         edit_txn_file *file;
         file = &transaction->files[index];
 
+        if (file->is_rename || file->is_delete) {
+            (void)agent_snapshot_note(file->path);
+            if (file->is_rename && file->target_path[0] != '\0') {
+                (void)agent_snapshot_note(file->target_path);
+            }
+        }
+    }
+
+    for (index = 0U; index < transaction->file_count; ++index) {
+        edit_txn_file *file;
+        file = &transaction->files[index];
+
         if (file->is_rename) {
             char destination_spec[EDIT_TXN_PATH_SIZE];
 
@@ -552,6 +565,18 @@ int edit_txn_write(edit_txn *transaction)
         }
 
         file->written = 1U;
+    }
+
+    for (index = 0U; index < transaction->file_count; ++index) {
+        edit_txn_file *file;
+        file = &transaction->files[index];
+
+        if (file->is_rename || file->is_delete) {
+            (void)agent_snapshot_settle(file->path);
+            if (file->is_rename && file->target_path[0] != '\0') {
+                (void)agent_snapshot_settle(file->target_path);
+            }
+        }
     }
 
     return 1;
