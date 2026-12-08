@@ -65,19 +65,28 @@
    SETTINGS TOGGLE guarded_writes|dcl_execution|streaming
    SETTINGS RESET
    SETTINGS RELOAD
+   SETTINGS DIAGNOSTICS
 
  Use SETTINGS with no arguments for the numbered interactive menu.  Use SHOW
  for a noninteractive snapshot, GET when troubleshooting or scripts need one
  value, SET for an explicit saved value, TOGGLE for Boolean settings, RESET to
- restore saved defaults, and RELOAD after the settings file was changed outside
- the current process.
+ restore saved defaults, RELOAD after the settings file was changed outside
+ the current process, and DIAGNOSTICS to print the last configuration-file
+ diagnostic.
 
  Saved settings normally come from SYS$LOGIN:OVMS_AGENT_SETTINGS.DAT.  A
- defined legacy logical takes precedence for settings that have one.  SETTINGS
- shows the effective source and warns when a saved value is changed while a
- legacy logical still overrides it.  streaming has no enable logical; defining
- OVMS_AGENT_NOSTREAM only forces blocking transport and does not become the
- saved streaming value.
+ project file named OVMS_AGENT_SETTINGS.DAT in the current directory is read
+ after the user file and overrides it.  A defined legacy logical takes
+ precedence for settings that have one.  Both files are reloaded automatically
+ when they change; an invalid file is reported by DIAGNOSTICS and the previous
+ values stay active.  SETTINGS shows the effective source and warns when a
+ saved value is changed while a legacy logical still overrides it.  streaming
+ has no enable logical; defining OVMS_AGENT_NOSTREAM only forces blocking
+ transport and does not become the saved streaming value.
+
+ Two settings are configuration-file only: instructions and references hold
+ comma-separated path lists.  Files listed in instructions are appended to the
+ project instruction context, and references are listed in the agent prompt.
 
  Interactive menu:
    1  guarded_writes
@@ -351,7 +360,7 @@
  Use when: EXIT is more natural to you; it has the same effect as QUIT.
 
 4 SETTINGS_CMD
- Command: SETTINGS [SHOW|GET name|SET name value|TOGGLE name|RESET|RELOAD]
+ Command: SETTINGS [SHOW|GET name|SET name value|TOGGLE name|RESET|RELOAD|DIAGNOSTICS]
  Performs: Views or changes persistent OVMS Agent settings.
  Use when: Configuring normal behavior instead of defining legacy logical names.
  See the SETTINGS topic for every individual setting.

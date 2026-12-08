@@ -119,8 +119,18 @@ M314 fixes the optional SSE child-completion contract on OpenVMS by compiling th
 Ordinary settings:
 
 ```text
-SYS$LOGIN:OVMS_AGENT_SETTINGS.DAT
+SYS$LOGIN:OVMS_AGENT_SETTINGS.DAT          user settings
+OVMS_AGENT_SETTINGS.DAT                   project settings (current directory)
 ```
+
+The project file is read after the user file and overrides it; legacy
+logicals override both, and an in-process `SETTINGS SET` value overrides the
+files until it is saved or a forced reload runs. Both files use the same
+`key=value` syntax, are reloaded automatically when their modification time or
+size changes, and are validated line by line. An invalid file is rejected as a
+whole: the previous values stay active and `SETTINGS DIAGNOSTICS` reports the
+file and line. The `instructions` and `references` keys hold comma-separated
+path lists consumed by the instruction context and the agent prompt.
 
 Provider profiles:
 

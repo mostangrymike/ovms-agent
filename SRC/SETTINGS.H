@@ -4,6 +4,7 @@
 #include <stddef.h>
 
 int settings_load(void);
+int settings_maybe_reload(void);
 int settings_reload(void);
 int settings_save(void);
 int settings_reset(void);
@@ -25,9 +26,11 @@ long settings_effective_long(const char *key,
                              long maximum);
 const char *settings_value_source(const char *key,
                                   const char *logical_name);
+const char *settings_diagnostics(void);
 int settings_approval_apply(const char *value);
 const char *settings_approval_name(void);
 void settings_test_path(const char *path);
+void settings_test_project_path(const char *path);
 
 #ifdef M280_SETTINGS_COMMAND
 #define llm_set_approval settings_approval_apply

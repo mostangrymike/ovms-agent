@@ -6,7 +6,12 @@ The changelog is maintained from M278 forward. Earlier history remains available
 
 ## Unreleased
 
-No additional user-visible product changes are currently recorded beyond M316 below.
+## M321 — Layered text configuration
+
+- Added layered text settings: a user file (`SYS$LOGIN:OVMS_AGENT_SETTINGS.DAT`) loads first, then the project file (`OVMS_AGENT_SETTINGS.DAT`) in the current directory, so project values override user values. In-process command values still override both until saved or a forced reload.
+- Added automatic reload when either file changes (modification time and size). An invalid file is rejected as a whole, the previous values stay active, and `SETTINGS DIAGNOSTICS` reports the file and line for the problem.
+- Added `instructions` and `references` list settings. Instruction files are appended to the project instruction context, and references are listed in the agent prompt.
+- Added an M321 regression that covers layering, rollback, live reload, and runtime precedence. HELP, ARCHITECTURE, and the changelog were updated with the settings contract.
 
 ## M316 — Native compiler diagnostic normalization
 
