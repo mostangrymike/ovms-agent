@@ -96,6 +96,38 @@ static int lsp_equal_ci(const char *left, const char *right)
     return *left == '\0' && *right == '\0';
 }
 
+static int lsp_path_ok(const char *path)
+{
+    const unsigned char *cursor;
+
+    if (path == NULL || *path == '\0' ||
+        strstr(path, "..") != NULL ||
+        strchr(path, ':') != NULL ||
+        path[0] == '/' || path[0] == '[' || path[0] == '<') {
+        return 0;
+    }
+
+    cursor = (const unsigned char *)path;
+    while (*cursor != '\0') {
+        if (!((*cursor >= (unsigned char)'A' &&
+               *cursor <= (unsigned char)'Z') ||
+              (*cursor >= (unsigned char)'a' &&
+               *cursor <= (unsigned char)'z') ||
+              (*cursor >= (unsigned char)'0' &&
+               *cursor <= (unsigned char)'9') ||
+              *cursor == (unsigned char)'_' ||
+              *cursor == (unsigned char)'-' ||
+              *cursor == (unsigned char)'.' ||
+              *cursor == (unsigned char)'/' ||
+              *cursor == (unsigned char)'$')) {
+            return 0;
+        }
+        ++cursor;
+    }
+
+    return 1;
+}
+
 static void lsp_strip_eol(char *line)
 {
     size_t length;
@@ -706,6 +738,13 @@ int lsp_collect_diagnostics(const char *path,
         return 0;
     }
 
+    if (!lsp_path_ok(path)) {
+        (void)snprintf(output, output_size,
+                       "LSP diagnostics refused for non-project path: %s\n",
+                       path);
+        return 1;
+    }
+
     server = lsp_find_server(path);
     if (server == NULL) {
         return 0;
@@ -799,6 +838,13 @@ int lsp_format_file(const char *path,
     if (output == NULL || output_size == 0U || path == NULL ||
         !settings_effective_bool("formatter_enabled", NULL, 0)) {
         return 0;
+    }
+
+    if (!lsp_path_ok(path)) {
+        (void)snprintf(output, output_size,
+                       "Formatter refused for non-project path: %s\n",
+                       path);
+        return 1;
     }
 
     command = settings_effective_text("formatter_command", NULL, "");

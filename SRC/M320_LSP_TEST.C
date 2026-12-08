@@ -140,13 +140,23 @@ int main(void)
         return 2;
     }
 
+    output[0] = '\0';
+    if (!m320_expect(
+            lsp_collect_diagnostics(
+                "SYS$LOGIN:ESCAPE.C", output, sizeof(output)),
+            "unsafe path run") ||
+        !m320_expect(strstr(output, "refused") != NULL,
+                     "unsafe path refused")) {
+        m320_cleanup();
+        return 2;
+    }
+
     if (!m320_expect(
             m320_write(M320_TARGET, "M320_HANG\n"),
             "hang target")) {
         m320_cleanup();
         return 2;
     }
-
     lsp_test_timeout(2U);
     output[0] = '\0';
     if (!m320_expect(
