@@ -262,28 +262,6 @@ int llm_plan_checksum_valid(
         (actual & 0xffffffffUL);
 }
 
-static int llm_plan_restore_old(void)
-{
-    const char *old_plan = "OVMS_AGENT_PLAN_SAVE_OLD.TXT";
-    const char *old_check = "OVMS_AGENT_PLAN_SAVE_OLD.CHK";
-    const char *check_path = "OVMS_AGENT_PLAN.TXT.CHK";
-
-    while (remove(LLM_PLAN_FILE) == 0) {
-    }
-    while (remove(check_path) == 0) {
-    }
-
-    if (rename(old_plan, LLM_PLAN_FILE) != 0) {
-        return 0;
-    }
-
-    if (rename(old_check, check_path) != 0) {
-        return 0;
-    }
-
-    return 1;
-}
-
 static int llm_m195_check_begin_order(
     const char *plan_text)
 {

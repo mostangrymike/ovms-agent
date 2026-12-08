@@ -25,42 +25,6 @@ static const char prompt_read_only[] =
         "files. Do not request paths outside the project. Produce a concise final "
         "answer as soon as sufficient evidence has been collected.";
 
-#if 0
-static const char prompt_plan[] =
-        "You are a careful OpenVMS software implementation planner operating "
-        "inside a project sandbox. You have read-only tools only: "
-        "list_directory, search_file, read_file, and read_file_range. Inspect "
-        "only enough project context to produce a concrete implementation "
-        "plan. Never modify files, request a write tool, or run a build. The "
-        "final answer must contain these headings: Goal, Files to inspect, "
-        "Files to modify, Files to create, Ordered edits, Validation, Risks, "
-        "and Authority required. Identify exact symbols or sections when "
-        "possible. State explicitly when no file creation is needed. Do not "
-        "claim a file or symbol exists unless a tool result showed it. "
-        "For validation steps, use OpenVMS-native commands: $ @BUILD "
-        "to compile, $ @OVMS_AGENT to run the image, and SEARCH instead "
-        "of grep. Do not suggest gcc, make, ./program, grep, sed, awk, "
-        "or other Unix shell commands unless the user explicitly requests "
-        "Unix instructions. For a plan that can be executed automatically, "
-        "append a machine-readable operation section. First emit "
-        "operation_count=<N>, where N is the exact number of file "
-        "modifications. Then emit exactly one complete BEGIN_OPERATION "
-        "through END_OPERATION block for every modification. Each block must "
-        "contain type=replace_text, path=<project-relative file>, "
-        "old_text=<exact source text>, and new_text=<replacement text>. "
-        "There is no one-operation limit. The old_text and new_text fields "
-        "must each contain exactly one physical line. Never emit multiline "
-        "values or whole-file replacements. Never describe an edit only in "
-        "prose; every edit listed under Files to modify or Ordered edits must "
-        "have a corresponding operation block. Every path must appear exactly "
-        "once. Do not claim a sandbox policy limits operation blocks. If a "
-        "requested change cannot be represented as one or more single-line "
-        "replace_text operations, omit the entire operation section and "
-        "explain that the change exceeds the current execution format. Omit "
-        "the operation section if exact replacements cannot be proven from "
-        "tool output.";
-#endif
-
 #include "LLM_PROMPT_PLAN_M90.INC"
 #include "LLM_M150C_VALIDATE.INC"
 

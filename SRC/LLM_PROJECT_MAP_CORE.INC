@@ -125,29 +125,6 @@ static int llm_map_ci_contains(const char *text,
     return 0;
 }
 
-static int llm_map_old_version(const char *name)
-{
-    const char *semi;
-    const char *pos;
-
-    semi = strrchr(name, ';');
-
-    if (semi == NULL || semi[1] == '\0') {
-        return 0;
-    }
-
-    pos = semi + 1;
-
-    while (*pos != '\0') {
-        if (!isdigit((unsigned char)*pos)) {
-            return 0;
-        }
-        ++pos;
-    }
-
-    return strcmp(semi, ";1") != 0;
-}
-
 static int llm_map_hide(const char *name)
 {
     if (name == NULL ||
