@@ -49,7 +49,12 @@ static setting_entry setting_entries[] = {
     { "net_allow", "", "", 0, SETTINGS_SOURCE_DEFAULT },
     { "net_deny", "", "", 0, SETTINGS_SOURCE_DEFAULT },
     { "instructions", "", "", 0, SETTINGS_SOURCE_DEFAULT },
-    { "references", "", "", 0, SETTINGS_SOURCE_DEFAULT }
+    { "references", "", "", 0, SETTINGS_SOURCE_DEFAULT },
+    { "lsp_enabled", "OFF", "", 0, SETTINGS_SOURCE_DEFAULT },
+    { "lsp_timeout", "10", "", 0, SETTINGS_SOURCE_DEFAULT },
+    { "formatter_enabled", "OFF", "", 0, SETTINGS_SOURCE_DEFAULT },
+    { "formatter_command", "", "", 0, SETTINGS_SOURCE_DEFAULT },
+    { "formatter_timeout", "10", "", 0, SETTINGS_SOURCE_DEFAULT }
 };
 
 static int settings_loaded;

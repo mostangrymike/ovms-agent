@@ -6,6 +6,14 @@ The changelog is maintained from M278 forward. Earlier history remains available
 
 ## Unreleased
 
+## M320 — LSP diagnostics and formatter integration
+
+- Added `SRC/LSP_CLIENT.C` with a project LSP server registry (`OVMS_AGENT_LSP.DAT`), framed request construction, bounded one-shot server execution, and diagnostics parsing.
+- Added post-write formatter and diagnostics hooks in the agent loop plus `AGENT/LSP/DIAGNOSTICS` and `AGENT/FORMAT` commands.
+- Added `lsp_enabled`, `lsp_timeout`, `formatter_enabled`, `formatter_command`, and `formatter_timeout` settings.
+- External commands require DCL execution. Runs are bounded by timeout, paths stay project-relative, and formatter failure never removes the written file.
+- Added an M320 regression with a fake LSP server and formatter fixture covering diagnostics, timeout, formatting, and failure preservation.
+
 ## M319 — Snapshots, undo, and revert
 
 - Added per-command snapshots of files changed by guarded writes. Before/after copies use DCL `COPY` so RMS record formats and attributes are preserved.

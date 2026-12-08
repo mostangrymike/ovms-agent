@@ -19,6 +19,7 @@
 #include "llm_internal.h"
 #include "LLM_SUBAGENT.H"
 #include "AGENT_SNAPSHOT.H"
+#include "LSP_CLIENT.H"
 
 #include "command_agent_execute_dry.inc"
 static void command_agent_approve(
@@ -36,6 +37,10 @@ void command_agent_snapshots(agent_state *state,
                              const char *arguments);
 void command_agent_snap_purge(agent_state *state,
                               const char *arguments);
+void command_agent_lsp_diag(agent_state *state,
+                            const char *arguments);
+void command_agent_format(agent_state *state,
+                          const char *arguments);
 
 void command_agent_repair_status(
     agent_state *state,
@@ -436,6 +441,8 @@ static const command_entry agent_commands[] = {
     { "AGENT/REDO", "Reapply the last undone command snapshot", command_agent_redo },
     { "AGENT/SNAPSHOTS", "List command snapshots for this session", command_agent_snapshots },
     { "AGENT/SNAPSHOTS/PURGE", "Delete all command snapshots for this session", command_agent_snap_purge },
+    { "AGENT/LSP/DIAGNOSTICS", "Collect configured LSP diagnostics for one file: AGENT/LSP/DIAGNOSTICS path", command_agent_lsp_diag },
+    { "AGENT/FORMAT", "Run the configured formatter on one file: AGENT/FORMAT path", command_agent_format },
     { "AGENT/PROJECT/MAP", "Show bounded repository map", command_agent_project_map },
     { "AGENT/PROJECT/FILES", "Show bounded repository file inventory", command_agent_project_files },
     { "AGENT/PROJECT/SOURCES", "Show likely source files", command_agent_project_src },
@@ -930,6 +937,50 @@ void command_agent_snap_purge(agent_state *state, const char *arguments)
     }
 
     (void)puts("Session snapshots purged.");
+}
+
+void command_agent_lsp_diag(agent_state *state, const char *arguments)
+{
+    char output[8192];
+
+    if (arguments == NULL || *arguments == '\0') {
+        (void)puts("Usage: AGENT/LSP/DIAGNOSTICS path");
+        return;
+    }
+
+    if (state != NULL && !state->dcl_enabled) {
+        (void)puts("DCL execution is disabled.");
+        return;
+    }
+
+    if (!lsp_collect_diagnostics(arguments, output, sizeof(output))) {
+        (void)puts("No LSP server is configured for this file.");
+        return;
+    }
+
+    (void)fputs(output, stdout);
+}
+
+void command_agent_format(agent_state *state, const char *arguments)
+{
+    char output[8192];
+
+    if (arguments == NULL || *arguments == '\0') {
+        (void)puts("Usage: AGENT/FORMAT path");
+        return;
+    }
+
+    if (state != NULL && !state->dcl_enabled) {
+        (void)puts("DCL execution is disabled.");
+        return;
+    }
+
+    if (!lsp_format_file(arguments, output, sizeof(output))) {
+        (void)puts("Formatter is disabled or not configured.");
+        return;
+    }
+
+    (void)fputs(output, stdout);
 }
 
 void command_agent_project_map(agent_state *state, const char *arguments)

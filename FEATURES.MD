@@ -95,6 +95,10 @@ M297 hardens plain ASK response handling when a provider returns an incomplete r
 
 Each command that changes project files through guarded writes is recorded as one snapshot group with before/after copies made by DCL `COPY`, so RMS record formats and attributes are preserved. `AGENT/UNDO` and `AGENT/REDO` verify the current file hash, print a bounded line diff, and require confirmation. A file changed after the snapshot causes the restore to be refused. `AGENT/SNAPSHOTS` lists retained groups and `AGENT/SNAPSHOTS/PURGE` removes them. Groups are per session and bounded to 20 groups of 32 files.
 
+## Language servers and formatters
+
+`OVMS_AGENT_LSP.DAT` in the project root registers LSP servers by language, file extensions, transport, and command. Diagnostics run as a bounded one-shot LSP batch and are injected into agent tool results as evidence. An optional formatter runs after guarded agent writes. Both require DCL execution, use bounded timeouts, and a formatter failure never loses the written file. `AGENT/LSP/DIAGNOSTICS path` and `AGENT/FORMAT path` run the same actions manually.
+
 ## Guarded source changes
 
 OVMS Agent can create and modify project files through guarded OpenVMS-aware paths.

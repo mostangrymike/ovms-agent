@@ -321,6 +321,29 @@
 
  Accepted SET values include ON/OFF, YES/NO, TRUE/FALSE, and 1/0.
 
+3 LSP_AND_FORMATTER
+ Settings:
+   lsp_enabled          OFF|ON  enable LSP diagnostics
+   lsp_timeout          seconds, 1-300
+   formatter_enabled    OFF|ON  enable post-write formatting
+   formatter_command    DCL command; the file path is appended
+   formatter_timeout    seconds, 1-300
+
+ The LSP server registry is OVMS_AGENT_LSP.DAT in the project root. Each line
+ is language|extensions|transport|command, for example:
+
+   C|.C,.H|stdio|RUN M320_FAKE_LSP.EXE
+
+ transport is stdio for a server run with request/response files as SYS$INPUT
+ and SYS$OUTPUT, or tcp when the command is an external relay that speaks LSP
+ over stdio. Diagnostics run as a bounded one-shot batch and are injected into
+ the agent tool result as evidence, not instructions.
+
+ Formatter and LSP commands execute external processes, so DCL execution must
+ be enabled. A formatter failure is reported but never removes or rolls back
+ the file that was already written. Both actions stay inside the project root
+ because only project-relative paths reach them.
+
 2 COMMANDS
  The command topics are grouped by purpose.  Slash commands are written
  literally in each entry; HELP topic keys use underscores for simple OpenVMS
@@ -1543,6 +1566,22 @@
  Performs: Deletes every snapshot group and hold file for the current
  session after confirmation.
  Use when: Reclaiming space or discarding undo history.
+
+4 LSP_DIAGNOSTICS
+ Command: AGENT/LSP/DIAGNOSTICS path
+ Performs: Runs the configured LSP server for one file as a bounded batch
+ and prints the reported diagnostics.
+ Use when: Checking a file after an edit or investigating whether a
+ configured server is working.
+ Notes: Requires DCL execution. The server registry is
+ OVMS_AGENT_LSP.DAT in the project root.
+
+4 FORMAT
+ Command: AGENT/FORMAT path
+ Performs: Runs the configured formatter on one file and reports its
+ completion status.
+ Use when: Formatting a file without an agent write.
+ Notes: Requires DCL execution and formatter_enabled.
 
 4 PROJECT_MAP
  Command: AGENT/PROJECT/MAP

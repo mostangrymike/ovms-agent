@@ -120,6 +120,12 @@ This is a pre-send transport decision, not a retry after a failed stream. A requ
 
 M314 fixes the optional SSE child-completion contract on OpenVMS by compiling the live transport wrapper with `_VMS_WAIT`. `pclose()` therefore returns the child image's OpenVMS completion code for the established status decoder: successful streamed responses do not produce a false post-response failure, while genuine child failures remain failures and are not retried through blocking transport.
 
+### LSP diagnostics and formatter integration
+
+M320 adds `SRC/LSP_CLIENT.C`. The server registry is `OVMS_AGENT_LSP.DAT` in the project root, with `language|extensions|transport|command` records. A diagnostics request is a bounded one-shot LSP batch: `initialize`, `initialized`, `didOpen`, `shutdown`, and `exit` are written to a request file, the server runs with `SYS$INPUT`/`SYS$OUTPUT` redirected to request/response files, and the framed output is scanned for `textDocument/publishDiagnostics`. This avoids interactive pipe requirements while preserving real LSP framing and server startup. `transport=tcp` is an external stdio relay.
+
+`lsp_enabled`, `lsp_timeout`, `formatter_enabled`, `formatter_command`, and `formatter_timeout` are ordinary settings. After a guarded agent write, the formatter runs first (if enabled) and diagnostics are appended to the tool result as bounded evidence. Both require DCL execution, operate only on project-relative paths, run under a bounded timeout, and a formatter failure never removes the already-written file. `AGENT/LSP/DIAGNOSTICS path` and `AGENT/FORMAT path` expose the same actions manually.
+
 ## Settings and profile persistence
 
 Ordinary settings:

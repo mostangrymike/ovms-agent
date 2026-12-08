@@ -2130,6 +2130,63 @@ $     GOTO FINISH
 $ ENDIF
 $
 $!-----------------------------------------------------------
+$! M320 LSP diagnostics and formatter regression.
+$!-----------------------------------------------------------
+$ CC/OBJECT=[.BUILD]M320_FAKE_LSP.OBJ -
+/STANDARD=RELAXED_ANSI89 -
+/PREFIX_LIBRARY_ENTRIES=ALL_ENTRIES -
+/INCLUDE_DIRECTORY=([.SRC]) -
+[.SRC]M320_FAKE_LSP.C
+$ IF .NOT. $STATUS THEN GOTO COMPILE_ERROR
+$ CC/OBJECT=[.BUILD]M320_FORMATTER.OBJ -
+/STANDARD=RELAXED_ANSI89 -
+/PREFIX_LIBRARY_ENTRIES=ALL_ENTRIES -
+/INCLUDE_DIRECTORY=([.SRC]) -
+[.SRC]M320_FORMATTER.C
+$ IF .NOT. $STATUS THEN GOTO COMPILE_ERROR
+$ CC/OBJECT=[.BUILD]M320_LSP_TEST.OBJ -
+/STANDARD=RELAXED_ANSI89 -
+/PREFIX_LIBRARY_ENTRIES=ALL_ENTRIES -
+/INCLUDE_DIRECTORY=([.SRC]) -
+[.SRC]M320_LSP_TEST.C
+$ IF .NOT. $STATUS THEN GOTO COMPILE_ERROR
+$
+$ LINK/EXECUTABLE=[.BUILD]M320_FAKE_LSP.EXE -
+[.BUILD]M320_FAKE_LSP.OBJ
+$ IF .NOT. $STATUS
+$ THEN
+$     FINAL_STATUS = $STATUS
+$     WRITE SYS$OUTPUT "Link failed for M320_FAKE_LSP.EXE."
+$     GOTO FINISH
+$ ENDIF
+$ LINK/EXECUTABLE=[.BUILD]M320_FORMATTER.EXE -
+[.BUILD]M320_FORMATTER.OBJ
+$ IF .NOT. $STATUS
+$ THEN
+$     FINAL_STATUS = $STATUS
+$     WRITE SYS$OUTPUT "Link failed for M320_FORMATTER.EXE."
+$     GOTO FINISH
+$ ENDIF
+$ LINK/EXECUTABLE=[.BUILD]M320_LSP_TEST.EXE -
+[.BUILD]M320_LSP_TEST.OBJ, -
+[.BUILD]LSP_CLIENT.OBJ, -
+[.BUILD]SETTINGS.OBJ
+$ IF .NOT. $STATUS
+$ THEN
+$     FINAL_STATUS = $STATUS
+$     WRITE SYS$OUTPUT "Link failed for M320_LSP_TEST.EXE."
+$     GOTO FINISH
+$ ENDIF
+$
+$ RUN [.BUILD]M320_LSP_TEST
+$ IF .NOT. $STATUS
+$ THEN
+$     FINAL_STATUS = $STATUS
+$     WRITE SYS$OUTPUT "Regression test M320_LSP_TEST.EXE failed."
+$     GOTO FINISH
+$ ENDIF
+$
+$!-----------------------------------------------------------
 $! Publish the verified executable used by @OVMS_AGENT.
 $! Do this only after every regression has passed.
 $!-----------------------------------------------------------

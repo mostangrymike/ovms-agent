@@ -238,6 +238,42 @@ int llm_test_agent_image_req(const char *model,
 #include "LLM_PROMPTS.H"
 #include "LLM_SUBAGENT.H"
 #include "DISCOVERY.H"
+#include "LSP_CLIENT.H"
+
+
+static char *m320_post_write(agent_state *state,
+                             const char *path,
+                             char *tool_output)
+{
+    char post[4096];
+    char *combined;
+    size_t size;
+
+    if (state == NULL || path == NULL || !state->dcl_enabled) {
+        return tool_output;
+    }
+
+    if (!lsp_after_write(path, 1, post, sizeof(post)) ||
+        post[0] == '\0') {
+        return tool_output;
+    }
+
+    size = (tool_output != NULL ? strlen(tool_output) : 0U) +
+        strlen(post) + 2U;
+    combined = (char *)malloc(size);
+    if (combined == NULL) {
+        return tool_output;
+    }
+
+    combined[0] = '\0';
+    if (tool_output != NULL) {
+        (void)strcpy(combined, tool_output);
+    }
+    (void)strcat(combined, "\n");
+    (void)strcat(combined, post);
+    free(tool_output);
+    return combined;
+}
 
 
 static char *write_prompt_rules(const char *base)
@@ -621,6 +657,14 @@ void llm_agent_mode(agent_state *state,
                     if (tool_output == NULL) {
                         tool_output = llm_duplicate_text(patch_summary);
                     }
+                    {
+                        char *post_path;
+                        post_path = extract_string_argument(
+                            arguments, "path");
+                        tool_output = m320_post_write(
+                            state, post_path, tool_output);
+                        free(post_path);
+                    }
                     llm_tx_model_result(
                         name, "applied",
                         tool_output != NULL ? tool_output : patch_summary
@@ -698,6 +742,8 @@ void llm_agent_mode(agent_state *state,
                         "needed, make another bounded patch only when "
                         "necessary, or return the final answer."
                     );
+                    tool_output = m320_post_write(
+                        state, display_path, tool_output);
                     llm_tx_model_result(
                         name, "applied",
                         tool_output != NULL ?
