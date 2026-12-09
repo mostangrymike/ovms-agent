@@ -17,7 +17,16 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BASE="${1:-origin/main}"
 LOG="${2:-/tmp/ovms_native_acceptance.log}"
-TOOLING="${VMS_TOOLING:-$ROOT/../vms-tooling}"
+TOOLING="${VMS_TOOLING:-}"
+if [ -z "$TOOLING" ]; then
+    for candidate in "$ROOT/../vms-tooling" "$ROOT/../../vms-tooling" \
+                     "$HOME/vms-tooling"; do
+        if [ -d "$candidate" ]; then
+            TOOLING="$candidate"
+            break
+        fi
+    done
+fi
 REMOTE_ROOT="${VMS_REMOTE_ROOT:-SYS\$SYSDEVICE:[MIKE.OVMS_AGENT}"
 
 fail() {
