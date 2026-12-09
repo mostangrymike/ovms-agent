@@ -6,6 +6,15 @@ The changelog is maintained from M278 forward. Earlier history remains available
 
 ## Unreleased
 
+## M326 — MCP management and authentication parity
+
+- Added managed MCP server store (`SYS$LOGIN:OVMS_AGENT_MCP.DAT`, project file shadows it, legacy `OVMS_AGENT_MCP_SERVERS` still honored) with `AGENT/MCP/ADD` and `AGENT/MCP/REMOVE` that rewrite the file preserving unrelated lines.
+- Added auth references `none`, `bearer-env:VAR`, `header:Name={env:VAR}`, and `bearer-oauth`; inline secrets are rejected at add time and resolved values are never printed.
+- Added OAuth token store outside the repo (`SYS$LOGIN:OVMS_AGENT_MCP_AUTH.DAT`, restrictive protection), token paste via no-echo prompt, and the OAuth device authorization flow with bounded polling when the server advertises it.
+- Added `AGENT/MCP/LIST`, `AGENT/MCP/STATUS`, and `AGENT/MCP/TOOLS`; resolved auth headers reach the existing bridge executors via the request file. Missing/expired auth is reported by name.
+- Refused `AGENT/MCP/ADD`, `REMOVE`, and `AUTH` over the HTTP service API. Added `M326_MCP_TEST` with a fake bridge covering add/preserve, redaction, stored/expired token states, env auth, header auth, tools listing, and remove.
+- Updated HELP, ARCHITECTURE, FEATURES, and CHANGELOG. This completes the M317-M326 roadmap.
+
 ## M325 — Native plugin ABI
 
 - Added stable `SRC/PLUGIN_ABI.H` v1 with manifest, init/terminate entry points, and host callbacks for tool registration, command registration, event subscription, and logging.

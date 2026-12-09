@@ -1,4 +1,5 @@
 #include <string.h>
+#include <strings.h>
 
 #include "github_m262.h"
 #include "LLM_AUTO.H"
@@ -23,6 +24,7 @@
 #include "SERVER_HTTP.H"
 #include "SETTINGS.H"
 #include "PLUGIN_MANAGER.H"
+#include "SECRET_INPUT.H"
 
 #include "command_agent_execute_dry.inc"
 static void command_agent_approve(
@@ -191,6 +193,19 @@ void command_agent_mcp_call(
     agent_state *state, const char *arguments);
 void command_agent_mcp_execute(
     agent_state *state, const char *arguments);
+void command_agent_mcp_add(
+    agent_state *state, const char *arguments);
+void command_agent_mcp_remove(
+    agent_state *state, const char *arguments);
+void command_agent_mcp_list(
+    agent_state *state, const char *arguments);
+void command_agent_mcp_status(
+    agent_state *state, const char *arguments);
+void command_agent_mcp_tools(
+    agent_state *state, const char *arguments);
+void command_agent_mcp_auth(
+    agent_state *state, const char *arguments);
+static int command_agent_snapshot_confirm(const char *prompt);
 void command_agent_approval(
     agent_state *state, const char *arguments);
 void command_agent_approval_set(
@@ -416,6 +431,12 @@ static const command_entry agent_commands[] = {
     { "AGENT/MCP/INFO", "Show one configured MCP tool server", command_agent_mcp_info },
     { "AGENT/MCP/CALL", "Validate and plan one guarded MCP tool call", command_agent_mcp_call },
     { "AGENT/MCP/EXEC", "Execute and record one approved MCP tool call", command_agent_mcp_execute },
+    { "AGENT/MCP/ADD", "Add or update one MCP server: AGENT/MCP/ADD name transport target [auth]", command_agent_mcp_add },
+    { "AGENT/MCP/REMOVE", "Remove one MCP server: AGENT/MCP/REMOVE name", command_agent_mcp_remove },
+    { "AGENT/MCP/LIST", "List MCP servers with authentication state", command_agent_mcp_list },
+    { "AGENT/MCP/STATUS", "Show MCP server status: AGENT/MCP/STATUS [server]", command_agent_mcp_status },
+    { "AGENT/MCP/TOOLS", "List tools from one MCP server: AGENT/MCP/TOOLS server", command_agent_mcp_tools },
+    { "AGENT/MCP/AUTH", "Authenticate one MCP server: AGENT/MCP/AUTH server [TOKEN]", command_agent_mcp_auth },
     { "AGENT/APPROVAL", "Show the current agent approval policy", command_agent_approval },
     { "AGENT/APPROVAL/SET", "Set the session approval policy", command_agent_approval_set },
     { "AGENT/APPROVAL/RESET", "Reset the session approval policy", command_agent_approval_reset },
@@ -582,6 +603,137 @@ void command_agent_mcp_call(agent_state *state, const char *arguments)
 void command_agent_mcp_execute(agent_state *state, const char *arguments)
 {
     (void)state; llm_show_mcp_execute(arguments);
+}
+
+void command_agent_mcp_add(agent_state *state, const char *arguments)
+{
+    char output[4096];
+
+    (void)state;
+    if (!command_agent_snapshot_confirm(
+            "Add or update this MCP server in the configuration [y/N]? ")) {
+        (void)puts("MCP server configuration unchanged.");
+        return;
+    }
+    if (!llm_mcp_add_text(arguments, output, sizeof(output))) {
+        (void)puts(
+            "Usage: AGENT/MCP/ADD name transport target [auth]");
+        return;
+    }
+    (void)fputs(output, stdout);
+}
+
+void command_agent_mcp_remove(agent_state *state, const char *arguments)
+{
+    char output[4096];
+
+    (void)state;
+    if (!command_agent_snapshot_confirm(
+            "Remove this MCP server and its stored token [y/N]? ")) {
+        (void)puts("MCP server configuration unchanged.");
+        return;
+    }
+    if (!llm_mcp_remove_text(arguments, output, sizeof(output))) {
+        (void)puts("Usage: AGENT/MCP/REMOVE name");
+        return;
+    }
+    (void)fputs(output, stdout);
+}
+
+void command_agent_mcp_list(agent_state *state, const char *arguments)
+{
+    char output[8192];
+
+    (void)state; (void)arguments;
+    if (!llm_mcp_list_text(output, sizeof(output))) {
+        (void)puts("Unable to list MCP servers.");
+        return;
+    }
+    (void)fputs(output, stdout);
+}
+
+void command_agent_mcp_status(agent_state *state, const char *arguments)
+{
+    char output[4096];
+
+    (void)state;
+    if (!llm_mcp_status_text(arguments, output, sizeof(output))) {
+        (void)puts("Usage: AGENT/MCP/STATUS [server]");
+        return;
+    }
+    (void)fputs(output, stdout);
+}
+
+void command_agent_mcp_tools(agent_state *state, const char *arguments)
+{
+    char output[8192];
+
+    (void)state;
+    if (!llm_mcp_tools_text(arguments, output, sizeof(output))) {
+        (void)puts("Usage: AGENT/MCP/TOOLS server");
+        return;
+    }
+    (void)fputs(output, stdout);
+}
+
+void command_agent_mcp_auth(agent_state *state, const char *arguments)
+{
+    char output[8192];
+    char server[64];
+    const char *cursor;
+    const char *mode;
+
+    (void)state;
+
+    if (arguments == NULL ||
+        sscanf(arguments, "%63s", server) != 1) {
+        (void)puts("Usage: AGENT/MCP/AUTH server [TOKEN]");
+        return;
+    }
+
+    cursor = arguments;
+    while (*cursor != '\0' && *cursor != ' ' && *cursor != '\t') {
+        ++cursor;
+    }
+    while (*cursor == ' ' || *cursor == '\t') {
+        ++cursor;
+    }
+    mode = cursor;
+
+    if (mode[0] != '\0' &&
+        (strcasecmp(mode, "TOKEN") == 0)) {
+        char token[1024];
+
+        if (!secret_read("MCP access token: ", token, sizeof(token))) {
+            (void)puts("No token entered; authentication unchanged.");
+            return;
+        }
+
+        if (!llm_mcp_auth_store_token(server, token, 0UL,
+                                      output, sizeof(output))) {
+            (void)puts("Unable to store the MCP authentication token.");
+            return;
+        }
+        (void)fputs(output, stdout);
+        return;
+    }
+
+    if (mode[0] != '\0') {
+        (void)puts("Usage: AGENT/MCP/AUTH server [TOKEN]");
+        return;
+    }
+
+    if (!command_agent_snapshot_confirm(
+            "Start the OAuth device flow for this MCP server [y/N]? ")) {
+        (void)puts("MCP authentication unchanged.");
+        return;
+    }
+
+    if (!llm_mcp_auth_device_text(server, output, sizeof(output))) {
+        (void)puts("Usage: AGENT/MCP/AUTH server [TOKEN]");
+        return;
+    }
+    (void)fputs(output, stdout);
 }
 
 void command_agent_approval(agent_state *state, const char *arguments)

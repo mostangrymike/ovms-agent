@@ -536,7 +536,15 @@ typedef struct llm_mcp_server_desc {
     char name[LLM_MCP_NAME_MAX];
     char transport[LLM_MCP_TRANSPORT_MAX];
     char target[LLM_MCP_TARGET_MAX];
+    char auth[128];
 } llm_mcp_server_desc;
+
+static const char *llm_mcp_effective_config(void);
+static int m326_resolve_auth(const llm_mcp_server_desc *server,
+                             char *header,
+                             size_t header_size,
+                             char *error,
+                             size_t error_size);
 
 static int llm_mcp_name_valid(const char *name)
 {
@@ -563,6 +571,85 @@ static int llm_mcp_transport_valid(const char *transport)
     return llm_equal_ci(transport, "stdio") ||
            llm_equal_ci(transport, "http") ||
            llm_equal_ci(transport, "sse");
+}
+
+static int llm_mcp_env_name_valid(const char *name)
+{
+    const unsigned char *cursor;
+
+    if (name == NULL || *name == '\0') {
+        return 0;
+    }
+    if (!(isalpha((unsigned char)name[0]) || name[0] == '_')) {
+        return 0;
+    }
+    cursor = (const unsigned char *)name;
+    while (*cursor != '\0') {
+        if (!(isalnum(*cursor) || *cursor == '_')) {
+            return 0;
+        }
+        ++cursor;
+    }
+    return 1;
+}
+
+static int llm_mcp_auth_valid(const char *auth)
+{
+    const char *cursor;
+    const char *equals;
+    char header_name[64];
+    char env_name[64];
+    size_t length;
+    size_t index;
+
+    if (auth == NULL || *auth == '\0' ||
+        llm_equal_ci(auth, "none") ||
+        llm_equal_ci(auth, "bearer-oauth")) {
+        return 1;
+    }
+
+    if (strncmp(auth, "bearer-env:", 11) == 0) {
+        return llm_mcp_env_name_valid(auth + 11);
+    }
+
+    if (strncmp(auth, "header:", 7) != 0) {
+        return 0;
+    }
+
+    cursor = auth + 7;
+    equals = strstr(cursor, "={env:");
+    if (equals == NULL) {
+        return 0;
+    }
+
+    length = (size_t)(equals - cursor);
+    if (length == 0U || length >= sizeof(header_name)) {
+        return 0;
+    }
+    memcpy(header_name, cursor, length);
+    header_name[length] = '\0';
+
+    for (index = 0U; index < length; ++index) {
+        unsigned char ch;
+
+        ch = (unsigned char)header_name[index];
+        if (!(isalnum(ch) || ch == '-' || ch == '_')) {
+            return 0;
+        }
+    }
+
+    cursor = equals + 6;
+    length = strlen(cursor);
+    if (length < 2U || cursor[length - 1U] != '}') {
+        return 0;
+    }
+    length -= 1U;
+    if (length == 0U || length >= sizeof(env_name)) {
+        return 0;
+    }
+    memcpy(env_name, cursor, length);
+    env_name[length] = '\0';
+    return llm_mcp_env_name_valid(env_name);
 }
 
 static char *llm_mcp_trim(char *text)
@@ -599,6 +686,7 @@ static unsigned int llm_mcp_parse(
     char *target;
     char *first;
     char *second;
+    char *third;
     size_t length;
     unsigned int count;
     unsigned int invalid;
@@ -633,19 +721,28 @@ static unsigned int llm_mcp_parse(
 
             first = strchr(entry, '|');
             second = first != NULL ? strchr(first + 1, '|') : NULL;
+            third = second != NULL ? strchr(second + 1, '|') : NULL;
             if (first == NULL || second == NULL ||
-                strchr(second + 1, '|') != NULL) {
+                (third != NULL && strchr(third + 1, '|') != NULL)) {
                 ++invalid;
             } else {
+                char *auth;
+
                 *first = '\0';
                 *second = '\0';
+                if (third != NULL) {
+                    *third = '\0';
+                }
                 name = llm_mcp_trim(entry);
                 transport = llm_mcp_trim(first + 1);
                 target = llm_mcp_trim(second + 1);
+                auth = third != NULL ? llm_mcp_trim(third + 1) : "";
 
                 if (!llm_mcp_name_valid(name) ||
                     !llm_mcp_transport_valid(transport) ||
                     *target == '\0' ||
+                    !llm_mcp_auth_valid(auth) ||
+                    (*auth != '\0' && strlen(auth) >= sizeof(servers[0].auth)) ||
                     strlen(name) >= LLM_MCP_NAME_MAX ||
                     strlen(transport) >= LLM_MCP_TRANSPORT_MAX ||
                     strlen(target) >= LLM_MCP_TARGET_MAX) {
@@ -656,6 +753,8 @@ static unsigned int llm_mcp_parse(
                     strcpy(servers[count].name, name);
                     strcpy(servers[count].transport, transport);
                     strcpy(servers[count].target, target);
+                    strcpy(servers[count].auth,
+                           *auth != '\0' ? auth : "none");
                     ++count;
                 }
             }
@@ -690,8 +789,8 @@ int llm_mcp_catalog_text(const char *config,
         output, output_size,
         "OVMS Agent MCP server catalog\n"
         "-----------------------------\n"
-        "Configuration: OVMS_AGENT_MCP_SERVERS\n"
-        "Format: name|transport|target;...\n"
+        "Configuration: OVMS_AGENT_MCP.DAT / OVMS_AGENT_MCP_SERVERS\n"
+        "Format: name|transport|target[|auth];...\n"
         "Configured servers: %u\n"
         "Ignored entries:    %u\n",
         count, invalid
@@ -898,7 +997,7 @@ int llm_mcp_call_text(const char *config,
 int llm_mcp_text(char *output, size_t output_size)
 {
     return llm_mcp_catalog_text(
-        getenv("OVMS_AGENT_MCP_SERVERS"), output, output_size);
+        llm_mcp_effective_config(), output, output_size);
 }
 
 void llm_show_mcp(void)
@@ -917,7 +1016,7 @@ void llm_show_mcp_info(const char *arguments)
     char output[2048];
 
     if (!llm_mcp_info_text(
-            getenv("OVMS_AGENT_MCP_SERVERS"),
+            llm_mcp_effective_config(),
             arguments, output, sizeof(output))) {
         (void)puts("Usage: AGENT/MCP/INFO <server-name>");
         return;
@@ -930,7 +1029,7 @@ void llm_show_mcp_call(const char *arguments)
     char output[4096];
 
     if (!llm_mcp_call_text(
-            getenv("OVMS_AGENT_MCP_SERVERS"),
+            llm_mcp_effective_config(),
             arguments, output, sizeof(output))) {
         (void)puts(
             "Usage: AGENT/MCP/CALL <server-name> <tool-name> [arguments]");
@@ -1527,7 +1626,7 @@ int llm_mcp_agent_call(const char *arguments,
 
     llm_auto_note_tool();
     if (!llm_mcp_run_result(
-            getenv("OVMS_AGENT_MCP_SERVERS"), arguments,
+            llm_mcp_effective_config(), arguments,
             llm_mcp_bridge_executor, llm_mcp_http_bridge_executor,
             llm_mcp_sse_bridge_executor, NULL, &result)) return 0;
 
@@ -3054,13 +3153,14 @@ static int m258_bridge_note(char *result,
     return written >= 0 && (size_t)written < result_size;
 }
 
-static int m258_mcp_file_exec(const char *bridge,
+static int m258_mcp_file_exec_auth(const char *bridge,
                               const char *transport,
                               const char *target,
                               const char *tool,
                               const char *arguments,
                               char *result,
-                              size_t result_size)
+                              size_t result_size,
+                               const char *auth_header)
 {
     FILE *file;
     char command[LLM_MCP_BRIDGE_COMMAND_MAX];
@@ -3100,7 +3200,19 @@ static int m258_mcp_file_exec(const char *bridge,
             return 0;
         }
     }
-    if (fprintf(file, "timeout_seconds=%u\noutput_limit=%u\n",
+    if (auth_header != NULL && *auth_header != '\0' &&
+        fprintf(file, "auth_header=%s\n", auth_header) < 0) {
+        (void)fclose(file);
+        (void)remove(LLM_MCP_BRIDGE_REQUEST_FILE);
+        return 0;
+    }
+        if (auth_header != NULL && *auth_header != '\0' &&
+        fprintf(file, "auth_header=%s\n", auth_header) < 0) {
+        (void)fclose(file);
+        (void)remove(LLM_MCP_BRIDGE_REQUEST_FILE);
+        return 0;
+    }
+if (fprintf(file, "timeout_seconds=%u\noutput_limit=%u\n",
                 timeout_seconds, output_limit) < 0 || fclose(file) != 0) {
         (void)remove(LLM_MCP_BRIDGE_REQUEST_FILE);
         return 0;
@@ -3181,6 +3293,45 @@ static int m258_mcp_file_exec(const char *bridge,
     return 1;
 }
 
+
+static int m258_mcp_file_exec(const char *bridge,
+                              const char *transport,
+                              const char *target,
+                              const char *tool,
+                              const char *arguments,
+                              char *result,
+                              size_t result_size)
+{
+    return m258_mcp_file_exec_auth(bridge, transport, target, tool,
+                                   arguments, result, result_size, NULL);
+}
+
+static int m258_mcp_auth_for_target(const char *target,
+                                    char *header,
+                                    size_t header_size,
+                                    char *error,
+                                    size_t error_size)
+{
+    llm_mcp_server_desc servers[LLM_MCP_MAX_SERVERS];
+    unsigned int count;
+    unsigned int index;
+
+    if (header == NULL || header_size == 0U) {
+        return 0;
+    }
+    header[0] = '\0';
+
+    count = llm_mcp_parse(llm_mcp_effective_config(), servers, NULL);
+    for (index = 0U; index < count; ++index) {
+        if (llm_equal_ci(servers[index].target, target)) {
+            return m326_resolve_auth(&servers[index], header,
+                                     header_size, error, error_size);
+        }
+    }
+
+    return 1;
+}
+
 static int m258_mcp_stdio_exec(const char *target,
                                const char *tool,
                                const char *arguments,
@@ -3188,10 +3339,20 @@ static int m258_mcp_stdio_exec(const char *target,
                                size_t result_size,
                                void *context)
 {
+    char auth_header[512];
+    char auth_error[256];
+
     (void)context;
     if (!llm_mcp_stdio_target_valid(target)) return 0;
-    return m258_mcp_file_exec(target, "stdio", target, tool, arguments,
-                              result, result_size);
+    if (!m258_mcp_auth_for_target(target, auth_header,
+                                  sizeof(auth_header),
+                                  auth_error, sizeof(auth_error))) {
+        (void)snprintf(m258_bridge_detail,
+                       sizeof(m258_bridge_detail), "%s", auth_error);
+        return 0;
+    }
+    return m258_mcp_file_exec_auth(target, "stdio", target, tool, arguments,
+                              result, result_size, auth_header);
 }
 
 static int m258_mcp_http_exec(const char *target,
@@ -3202,12 +3363,21 @@ static int m258_mcp_http_exec(const char *target,
                               void *context)
 {
     const char *bridge;
+    char auth_header[512];
+    char auth_error[256];
     (void)context;
     if (!llm_mcp_http_target_valid(target)) return 0;
     bridge = getenv("OVMS_AGENT_MCP_HTTP_BRIDGE");
     if (!llm_mcp_stdio_target_valid(bridge)) return 0;
-    return m258_mcp_file_exec(bridge, "http", target, tool, arguments,
-                              result, result_size);
+    if (!m258_mcp_auth_for_target(target, auth_header,
+                                  sizeof(auth_header),
+                                  auth_error, sizeof(auth_error))) {
+        (void)snprintf(m258_bridge_detail,
+                       sizeof(m258_bridge_detail), "%s", auth_error);
+        return 0;
+    }
+    return m258_mcp_file_exec_auth(bridge, "http", target, tool, arguments,
+                              result, result_size, auth_header);
 }
 
 static int m258_mcp_sse_exec(const char *target,
@@ -3218,12 +3388,21 @@ static int m258_mcp_sse_exec(const char *target,
                              void *context)
 {
     const char *bridge;
+    char auth_header[512];
+    char auth_error[256];
     (void)context;
     if (!llm_mcp_http_target_valid(target)) return 0;
     bridge = getenv("OVMS_AGENT_MCP_SSE_BRIDGE");
     if (!llm_mcp_stdio_target_valid(bridge)) return 0;
-    return m258_mcp_file_exec(bridge, "sse", target, tool, arguments,
-                              result, result_size);
+    if (!m258_mcp_auth_for_target(target, auth_header,
+                                  sizeof(auth_header),
+                                  auth_error, sizeof(auth_error))) {
+        (void)snprintf(m258_bridge_detail,
+                       sizeof(m258_bridge_detail), "%s", auth_error);
+        return 0;
+    }
+    return m258_mcp_file_exec_auth(bridge, "sse", target, tool, arguments,
+                              result, result_size, auth_header);
 }
 
 /* Focused OpenVMS regression hook; no production command exposes this. */
@@ -3401,7 +3580,7 @@ int llm_mcp_agent_call(const char *arguments,
     if (arguments == NULL || output == NULL || output_size == 0U) return 0;
     llm_auto_note_tool();
     if (!llm_mcp_run_result(
-            getenv("OVMS_AGENT_MCP_SERVERS"), arguments,
+            llm_mcp_effective_config(), arguments,
             m258_mcp_stdio_exec, m258_mcp_http_exec,
             m258_mcp_sse_exec, NULL, &result)) return 0;
 
@@ -3428,6 +3607,1410 @@ void llm_show_mcp_execute(const char *arguments)
     }
     (void)fputs(output, stdout);
 }
+
+/* ---- M326 MCP server management and authentication ---- */
+#include <sys/stat.h>
+
+#define M326_STORE_FILE "SYS$LOGIN:OVMS_AGENT_MCP.DAT"
+#define M326_PROJECT_FILE "OVMS_AGENT_MCP.DAT"
+#define M326_AUTH_FILE "SYS$LOGIN:OVMS_AGENT_MCP_AUTH.DAT"
+#define M326_HTTP_FILE "OVMS_AGENT_MCP_HTTP.TMP"
+#define M326_POST_FILE "OVMS_AGENT_MCP_POST.TMP"
+#define M326_LINE_MAX 1024U
+#define M326_EFFECTIVE_MAX 16384U
+
+static char m326_store_override[512];
+static char m326_auth_override[512];
+static char m326_config_buffer[M326_EFFECTIVE_MAX];
+
+void llm_test_mcp_store(const char *store, const char *auth)
+{
+    if (store == NULL || *store == '\0') {
+        m326_store_override[0] = '\0';
+    } else {
+        (void)snprintf(m326_store_override,
+                       sizeof(m326_store_override), "%s", store);
+    }
+    if (auth == NULL || *auth == '\0') {
+        m326_auth_override[0] = '\0';
+    } else {
+        (void)snprintf(m326_auth_override,
+                       sizeof(m326_auth_override), "%s", auth);
+    }
+}
+
+static int m326_file_exists(const char *path)
+{
+    FILE *file;
+
+    file = fopen(path, "r");
+    if (file == NULL) {
+        return 0;
+    }
+    (void)fclose(file);
+    return 1;
+}
+
+static const char *m326_store_read_path(void)
+{
+    if (m326_store_override[0] != '\0') {
+        return m326_store_override;
+    }
+    if (m326_file_exists(M326_PROJECT_FILE)) {
+        return M326_PROJECT_FILE;
+    }
+    return M326_STORE_FILE;
+}
+
+static const char *m326_store_write_path(void)
+{
+    if (m326_store_override[0] != '\0') {
+        return m326_store_override;
+    }
+    if (m326_file_exists(M326_PROJECT_FILE)) {
+        return M326_PROJECT_FILE;
+    }
+    return M326_STORE_FILE;
+}
+
+static const char *m326_auth_path(void)
+{
+    return m326_auth_override[0] != '\0' ?
+        m326_auth_override : M326_AUTH_FILE;
+}
+
+static const char *llm_mcp_effective_config(void)
+{
+    FILE *file;
+    size_t used;
+    int ch;
+
+    file = fopen(m326_store_read_path(), "r");
+    if (file == NULL) {
+        return getenv("OVMS_AGENT_MCP_SERVERS");
+    }
+
+    used = 0U;
+    while ((ch = fgetc(file)) != EOF &&
+           used + 1U < sizeof(m326_config_buffer)) {
+        m326_config_buffer[used++] =
+            (ch == '\n' || ch == '\r') ? ';' : (char)ch;
+    }
+    m326_config_buffer[used] = '\0';
+    (void)fclose(file);
+    return m326_config_buffer;
+}
+
+static int m326_line_key(const char *line, char *key, size_t key_size)
+{
+    const char *pipe;
+    const char *end;
+    size_t length;
+
+    while (*line == ' ' || *line == '\t') {
+        ++line;
+    }
+    if (*line == '\0' || *line == '#' || *line == ';') {
+        return 0;
+    }
+
+    pipe = strchr(line, '|');
+    end = pipe != NULL ? pipe : line + strlen(line);
+    while (end > line && (end[-1] == ' ' || end[-1] == '\t' ||
+                          end[-1] == '\r' || end[-1] == '\n')) {
+        --end;
+    }
+
+    length = (size_t)(end - line);
+    if (length == 0U || length >= key_size) {
+        return 0;
+    }
+    memcpy(key, line, length);
+    key[length] = '\0';
+    return 1;
+}
+
+/*
+ * Rewrite a store file dropping lines whose first field matches key
+ * (case-insensitive), preserving every other line verbatim, then append
+ * replacement_line when non-NULL. Writes via a temporary sibling file.
+ */
+static int m326_rewrite_store(const char *path,
+                              const char *key,
+                              const char *replacement_line)
+{
+    char temp_path[1024];
+    FILE *input;
+    FILE *output;
+    char line[M326_LINE_MAX];
+    int written;
+
+    if (path == NULL || key == NULL) {
+        return 0;
+    }
+
+    written = snprintf(temp_path, sizeof(temp_path), "%s.NEW", path);
+    if (written < 0 || (size_t)written >= sizeof(temp_path)) {
+        return 0;
+    }
+
+    while (remove(temp_path) == 0) {
+    }
+
+    input = fopen(path, "r");
+    output = fopen(temp_path, "w");
+    if (output == NULL) {
+        if (input != NULL) {
+            (void)fclose(input);
+        }
+        return 0;
+    }
+
+    if (input != NULL) {
+        while (fgets(line, sizeof(line), input) != NULL) {
+            char line_key[128];
+
+            if (m326_line_key(line, line_key, sizeof(line_key)) &&
+                llm_equal_ci(line_key, key)) {
+                continue;
+            }
+            if (fputs(line, output) == EOF) {
+                (void)fclose(input);
+                (void)fclose(output);
+                while (remove(temp_path) == 0) {
+                }
+                return 0;
+            }
+        }
+        (void)fclose(input);
+    }
+
+    if (replacement_line != NULL &&
+        fprintf(output, "%s\n", replacement_line) < 0) {
+        (void)fclose(output);
+        while (remove(temp_path) == 0) {
+        }
+        return 0;
+    }
+
+    if (fclose(output) != 0) {
+        while (remove(temp_path) == 0) {
+        }
+        return 0;
+    }
+
+    while (remove(path) == 0) {
+    }
+    if (rename(temp_path, path) != 0) {
+        while (remove(temp_path) == 0) {
+        }
+        return 0;
+    }
+
+    (void)chmod(path, 0600);
+    return 1;
+}
+
+static int m326_auth_lookup(const char *server,
+                            char *token,
+                            size_t token_size,
+                            unsigned long *expires_out)
+{
+    FILE *file;
+    char line[M326_LINE_MAX];
+
+    if (expires_out != NULL) {
+        *expires_out = 0UL;
+    }
+    if (token != NULL && token_size > 0U) {
+        token[0] = '\0';
+    }
+
+    file = fopen(m326_auth_path(), "r");
+    if (file == NULL) {
+        return 0;
+    }
+
+    while (fgets(line, sizeof(line), file) != NULL) {
+        char *fields[3];
+        unsigned int count;
+        char work[M326_LINE_MAX];
+
+        (void)snprintf(work, sizeof(work), "%s", line);
+        {
+            char *cursor;
+            size_t length;
+
+            length = strlen(work);
+            while (length > 0U &&
+                   (work[length - 1U] == '\n' || work[length - 1U] == '\r')) {
+                work[--length] = '\0';
+            }
+            count = 0U;
+            cursor = work;
+            while (count < 3U) {
+                char *pipe;
+
+                fields[count++] = cursor;
+                pipe = strchr(cursor, '|');
+                if (pipe == NULL) {
+                    break;
+                }
+                *pipe = '\0';
+                cursor = pipe + 1;
+            }
+        }
+        if (count < 2U || !llm_equal_ci(fields[0], server)) {
+            continue;
+        }
+
+        if (token != NULL && token_size > 0U) {
+            (void)snprintf(token, token_size, "%s", fields[1]);
+        }
+        if (expires_out != NULL && count >= 3U) {
+            *expires_out = strtoul(fields[2], NULL, 10);
+        }
+        (void)fclose(file);
+        return 1;
+    }
+
+    (void)fclose(file);
+    return 0;
+}
+
+static void m326_auth_state(const llm_mcp_server_desc *server,
+                            char *output,
+                            size_t output_size)
+{
+    char token[512];
+    unsigned long expires;
+
+    output[0] = '\0';
+
+    if (server == NULL || llm_equal_ci(server->auth, "none") ||
+        server->auth[0] == '\0') {
+        (void)snprintf(output, output_size, "none");
+        return;
+    }
+
+    if (llm_equal_ci(server->auth, "bearer-oauth")) {
+        if (!m326_auth_lookup(server->name, token, sizeof(token),
+                              &expires)) {
+            (void)snprintf(output, output_size, "oauth token missing");
+        } else if (expires != 0UL &&
+                   expires <= (unsigned long)time(NULL)) {
+            (void)snprintf(output, output_size, "oauth token expired");
+        } else {
+            (void)snprintf(output, output_size, "oauth token stored");
+        }
+        return;
+    }
+
+    if (strncmp(server->auth, "bearer-env:", 11) == 0) {
+        const char *value;
+        value = getenv(server->auth + 11);
+        (void)snprintf(output, output_size, "bearer from env %s (%s)",
+                       server->auth + 11,
+                       value != NULL && *value != '\0' ? "set" : "not set");
+        return;
+    }
+
+    if (strncmp(server->auth, "header:", 7) == 0) {
+        const char *equals;
+        char header_name[64];
+        char env_name[64];
+        size_t length;
+
+        equals = strstr(server->auth + 7, "={env:");
+        if (equals == NULL) {
+            (void)snprintf(output, output_size, "header (invalid)");
+            return;
+        }
+        length = (size_t)(equals - (server->auth + 7));
+        if (length >= sizeof(header_name)) {
+            length = sizeof(header_name) - 1U;
+        }
+        memcpy(header_name, server->auth + 7, length);
+        header_name[length] = '\0';
+
+        {
+            const char *rest;
+            const char *value;
+            rest = equals + 6;
+            length = strlen(rest) - 1U;
+            if (length >= sizeof(env_name)) {
+                length = sizeof(env_name) - 1U;
+            }
+            memcpy(env_name, rest, length);
+            env_name[length] = '\0';
+            value = getenv(env_name);
+            (void)snprintf(output, output_size,
+                           "header %s from env %s (%s)",
+                           header_name, env_name,
+                           value != NULL && *value != '\0' ?
+                               "set" : "not set");
+        }
+        return;
+    }
+
+    (void)snprintf(output, output_size, "unknown");
+}
+
+static void m326_redact_target(const char *target,
+                               char *output,
+                               size_t output_size)
+{
+    const char *scheme_end;
+    const char *at;
+    const char *slash;
+
+    if (output == NULL || output_size == 0U) {
+        return;
+    }
+    output[0] = '\0';
+    if (target == NULL) {
+        return;
+    }
+
+    scheme_end = strstr(target, "://");
+    if (scheme_end == NULL) {
+        (void)snprintf(output, output_size, "%s", target);
+        return;
+    }
+
+    at = strchr(scheme_end + 3, '@');
+    slash = strchr(scheme_end + 3, '/');
+    if (at == NULL || (slash != NULL && slash < at)) {
+        (void)snprintf(output, output_size, "%s", target);
+        return;
+    }
+
+    (void)snprintf(output, output_size, "%.*s***@%s",
+                   (int)(scheme_end + 3 - target), target, at + 1);
+}
+
+static const llm_mcp_server_desc *m326_find_server(
+    const llm_mcp_server_desc *servers,
+    unsigned int count,
+    const char *name)
+{
+    unsigned int index;
+
+    for (index = 0U; index < count; ++index) {
+        if (llm_equal_ci(servers[index].name, name)) {
+            return &servers[index];
+        }
+    }
+    return NULL;
+}
+
+static int m326_header_value_safe(const char *value)
+{
+    const unsigned char *cursor;
+
+    if (value == NULL || *value == '\0') {
+        return 0;
+    }
+    cursor = (const unsigned char *)value;
+    while (*cursor != '\0') {
+        if (*cursor < 32U || *cursor == 127U) {
+            return 0;
+        }
+        ++cursor;
+    }
+    return 1;
+}
+
+static int m326_resolve_auth(const llm_mcp_server_desc *server,
+                             char *header,
+                             size_t header_size,
+                             char *error,
+                             size_t error_size)
+{
+    char token[512];
+    unsigned long expires;
+    const char *value;
+
+    if (header == NULL || header_size == 0U) {
+        return 0;
+    }
+    header[0] = '\0';
+    if (error != NULL && error_size > 0U) {
+        error[0] = '\0';
+    }
+    if (server == NULL) {
+        return 0;
+    }
+
+    if (llm_equal_ci(server->auth, "none") ||
+        server->auth[0] == '\0') {
+        return 1;
+    }
+
+    if (strncmp(server->auth, "bearer-env:", 11) == 0) {
+        value = getenv(server->auth + 11);
+        if (value == NULL || *value == '\0' ||
+            !m326_header_value_safe(value)) {
+            if (error != NULL && error_size > 0U) {
+                (void)snprintf(
+                    error, error_size,
+                    "Authentication environment variable %s is not set "
+                    "for MCP server %s.",
+                    server->auth + 11, server->name);
+            }
+            return 0;
+        }
+        (void)snprintf(header, header_size, "Authorization: Bearer %s",
+                       value);
+        return 1;
+    }
+
+    if (strncmp(server->auth, "header:", 7) == 0) {
+        const char *equals;
+        const char *rest;
+        char header_name[64];
+        char env_name[64];
+        size_t length;
+
+        equals = strstr(server->auth + 7, "={env:");
+        if (equals == NULL) {
+            if (error != NULL && error_size > 0U) {
+                (void)snprintf(
+                    error, error_size,
+                    "Invalid header authentication for MCP server %s.",
+                    server->name);
+            }
+            return 0;
+        }
+        length = (size_t)(equals - (server->auth + 7));
+        if (length == 0U || length >= sizeof(header_name)) {
+            return 0;
+        }
+        memcpy(header_name, server->auth + 7, length);
+        header_name[length] = '\0';
+
+        rest = equals + 6;
+        length = strlen(rest) - 1U;
+        if (length == 0U || length >= sizeof(env_name)) {
+            return 0;
+        }
+        memcpy(env_name, rest, length);
+        env_name[length] = '\0';
+
+        value = getenv(env_name);
+        if (value == NULL || *value == '\0' ||
+            !m326_header_value_safe(value)) {
+            if (error != NULL && error_size > 0U) {
+                (void)snprintf(
+                    error, error_size,
+                    "Authentication environment variable %s is not set "
+                    "for MCP server %s.",
+                    env_name, server->name);
+            }
+            return 0;
+        }
+        (void)snprintf(header, header_size, "%s: %s",
+                       header_name, value);
+        return 1;
+    }
+
+    if (llm_equal_ci(server->auth, "bearer-oauth")) {
+        if (!m326_auth_lookup(server->name, token, sizeof(token),
+                              &expires)) {
+            if (error != NULL && error_size > 0U) {
+                (void)snprintf(
+                    error, error_size,
+                    "Authentication required for MCP server %s: "
+                    "run AGENT/MCP/AUTH %s TOKEN.",
+                    server->name, server->name);
+            }
+            return 0;
+        }
+        if (expires != 0UL &&
+            expires <= (unsigned long)time(NULL)) {
+            if (error != NULL && error_size > 0U) {
+                (void)snprintf(
+                    error, error_size,
+                    "Stored authentication token for MCP server %s "
+                    "is expired; run AGENT/MCP/AUTH %s TOKEN.",
+                    server->name, server->name);
+            }
+            return 0;
+        }
+        if (!m326_header_value_safe(token)) {
+            return 0;
+        }
+        (void)snprintf(header, header_size, "Authorization: Bearer %s",
+                       token);
+        return 1;
+    }
+
+    if (error != NULL && error_size > 0U) {
+        (void)snprintf(error, error_size,
+                       "Unsupported authentication for MCP server %s.",
+                       server->name);
+    }
+    return 0;
+}
+
+int llm_mcp_add_text(const char *arguments,
+                     char *output,
+                     size_t output_size)
+{
+    const char *cursor;
+    char name[LLM_MCP_NAME_MAX];
+    char transport[LLM_MCP_TRANSPORT_MAX];
+    char target[LLM_MCP_TARGET_MAX];
+    char auth[128];
+    char entry[1024];
+    int written;
+
+    if (output == NULL || output_size == 0U || arguments == NULL) {
+        return 0;
+    }
+    output[0] = '\0';
+    auth[0] = '\0';
+
+    cursor = arguments;
+    if (!llm_mcp_call_token(&cursor, name, sizeof(name)) ||
+        !llm_mcp_call_token(&cursor, transport, sizeof(transport)) ||
+        !llm_mcp_call_token(&cursor, target, sizeof(target))) {
+        return 0;
+    }
+
+    cursor = llm_skip_ws(cursor);
+    if (*cursor != '\0') {
+        if (!llm_mcp_call_token(&cursor, auth, sizeof(auth)) ||
+            *llm_skip_ws(cursor) != '\0') {
+            return 0;
+        }
+    }
+
+    if (!llm_mcp_name_valid(name) ||
+        !llm_mcp_transport_valid(transport) ||
+        *target == '\0' ||
+        !llm_mcp_auth_valid(auth) ||
+        (llm_equal_ci(transport, "http") ||
+         llm_equal_ci(transport, "sse")) &&
+            !llm_mcp_http_target_valid(target)) {
+        return 0;
+    }
+
+    written = snprintf(
+        entry, sizeof(entry), "%s|%s|%s|%s",
+        name, transport, target,
+        auth[0] != '\0' ? auth : "none");
+    if (written < 0 || (size_t)written >= sizeof(entry)) {
+        return 0;
+    }
+
+    if (!m326_rewrite_store(m326_store_write_path(), name, entry)) {
+        written = snprintf(
+            output, output_size,
+            "Unable to update the MCP server configuration.\n");
+        return written >= 0 && (size_t)written < output_size;
+    }
+
+    written = snprintf(
+        output, output_size,
+        "MCP server %s configured (%s, transport %s).\n",
+        name, auth[0] != '\0' ? auth : "none", transport);
+    return written >= 0 && (size_t)written < output_size;
+}
+
+int llm_mcp_remove_text(const char *arguments,
+                        char *output,
+                        size_t output_size)
+{
+    char name[LLM_MCP_NAME_MAX];
+    const char *cursor;
+    int written;
+
+    if (output == NULL || output_size == 0U || arguments == NULL) {
+        return 0;
+    }
+    output[0] = '\0';
+
+    cursor = arguments;
+    if (!llm_mcp_call_token(&cursor, name, sizeof(name)) ||
+        *llm_skip_ws(cursor) != '\0' ||
+        !llm_mcp_name_valid(name)) {
+        return 0;
+    }
+
+    if (!m326_rewrite_store(m326_store_write_path(), name, NULL) ||
+        !m326_rewrite_store(m326_auth_path(), name, NULL)) {
+        written = snprintf(
+            output, output_size,
+            "Unable to update the MCP server configuration.\n");
+        return written >= 0 && (size_t)written < output_size;
+    }
+
+    written = snprintf(
+        output, output_size,
+        "MCP server %s removed.\n", name);
+    return written >= 0 && (size_t)written < output_size;
+}
+
+int llm_mcp_list_text(char *output, size_t output_size)
+{
+    llm_mcp_server_desc servers[LLM_MCP_MAX_SERVERS];
+    unsigned int count;
+    unsigned int index;
+    size_t used;
+    int written;
+
+    if (output == NULL || output_size == 0U) {
+        return 0;
+    }
+
+    count = llm_mcp_parse(llm_mcp_effective_config(), servers, NULL);
+    written = snprintf(
+        output, output_size,
+        "OVMS Agent MCP servers\n"
+        "----------------------\n");
+    if (written < 0 || (size_t)written >= output_size) {
+        return 0;
+    }
+    used = (size_t)written;
+
+    if (count == 0U) {
+        written = snprintf(output + used, output_size - used,
+                           "  (none configured)\n");
+        return written >= 0 && (size_t)written < output_size - used;
+    }
+
+    for (index = 0U; index < count; ++index) {
+        char state[160];
+        char target[LLM_MCP_TARGET_MAX];
+        char auth_kind[128];
+
+        m326_auth_state(&servers[index], state, sizeof(state));
+        m326_redact_target(servers[index].target, target, sizeof(target));
+
+        if (llm_equal_ci(servers[index].auth, "bearer-oauth")) {
+            (void)snprintf(auth_kind, sizeof(auth_kind), "bearer-oauth");
+        } else if (strncmp(servers[index].auth, "bearer-env:", 11) == 0) {
+            (void)snprintf(auth_kind, sizeof(auth_kind),
+                           "bearer-env:%s", servers[index].auth + 11);
+        } else if (strncmp(servers[index].auth, "header:", 7) == 0) {
+            const char *equals;
+            size_t length;
+
+            equals = strstr(servers[index].auth + 7, "={env:");
+            if (equals == NULL) {
+                (void)snprintf(auth_kind, sizeof(auth_kind), "header");
+            } else {
+                length = (size_t)(equals - (servers[index].auth + 7));
+                if (length >= sizeof(auth_kind)) {
+                    length = sizeof(auth_kind) - 1U;
+                }
+                (void)snprintf(auth_kind, sizeof(auth_kind), "header:%.*s",
+                               (int)length, servers[index].auth + 7);
+            }
+        } else {
+            (void)snprintf(auth_kind, sizeof(auth_kind), "%s",
+                           servers[index].auth);
+        }
+
+        written = snprintf(
+            output + used, output_size - used,
+            "  %-16s transport=%-5s auth=%s (%s) target=%s\n",
+            servers[index].name, servers[index].transport,
+            auth_kind, state, target);
+        if (written < 0 || (size_t)written >= output_size - used) {
+            return 0;
+        }
+        used += (size_t)written;
+    }
+
+    return 1;
+}
+
+int llm_mcp_status_text(const char *arguments,
+                        char *output,
+                        size_t output_size)
+{
+    llm_mcp_server_desc servers[LLM_MCP_MAX_SERVERS];
+    unsigned int count;
+    unsigned int tokens;
+    unsigned int index;
+    char name[LLM_MCP_NAME_MAX];
+    int written;
+
+    if (output == NULL || output_size == 0U) {
+        return 0;
+    }
+    output[0] = '\0';
+
+    count = llm_mcp_parse(llm_mcp_effective_config(), servers, NULL);
+    tokens = 0U;
+
+    if (arguments != NULL && *llm_skip_ws(arguments) != '\0') {
+        const char *cursor;
+
+        cursor = arguments;
+        if (!llm_mcp_call_token(&cursor, name, sizeof(name)) ||
+            *llm_skip_ws(cursor) != '\0' ||
+            !llm_mcp_name_valid(name)) {
+            return 0;
+        }
+        tokens = 1U;
+    }
+
+    for (index = 0U; index < count; ++index) {
+        char state[160];
+        char target[LLM_MCP_TARGET_MAX];
+        const char *bridge;
+
+        if (tokens && !llm_equal_ci(servers[index].name, name)) {
+            continue;
+        }
+
+        m326_auth_state(&servers[index], state, sizeof(state));
+        m326_redact_target(servers[index].target, target, sizeof(target));
+
+        if (llm_equal_ci(servers[index].transport, "http")) {
+            bridge = getenv("OVMS_AGENT_MCP_HTTP_BRIDGE");
+        } else if (llm_equal_ci(servers[index].transport, "sse")) {
+            bridge = getenv("OVMS_AGENT_MCP_SSE_BRIDGE");
+        } else {
+            bridge = servers[index].target;
+        }
+
+        written = snprintf(
+            output, output_size,
+            "MCP server %s\n"
+            "  transport: %s\n"
+            "  target:    %s\n"
+            "  auth:      %s\n"
+            "  bridge:    %s\n"
+            "  health:    configured (use AGENT/MCP/TOOLS to probe)\n",
+            servers[index].name, servers[index].transport, target,
+            state,
+            bridge != NULL && *bridge != '\0' ? bridge : "(not configured)");
+        return written >= 0 && (size_t)written < output_size;
+    }
+
+    if (tokens) {
+        written = snprintf(output, output_size,
+                           "MCP server %s is not configured.\n", name);
+        return written >= 0 && (size_t)written < output_size;
+    }
+
+    return llm_mcp_list_text(output, output_size);
+}
+
+int llm_mcp_tools_text(const char *arguments,
+                       char *output,
+                       size_t output_size)
+{
+    llm_mcp_server_desc servers[LLM_MCP_MAX_SERVERS];
+    unsigned int count;
+    const llm_mcp_server_desc *server;
+    llm_mcp_result result;
+    char name[LLM_MCP_NAME_MAX];
+    char call_arguments[LLM_MCP_NAME_MAX + 32U];
+    char header[512];
+    char error[256];
+    int written;
+
+    if (output == NULL || output_size == 0U || arguments == NULL) {
+        return 0;
+    }
+    output[0] = '\0';
+
+    {
+        const char *cursor;
+
+        cursor = arguments;
+        if (!llm_mcp_call_token(&cursor, name, sizeof(name)) ||
+            *llm_skip_ws(cursor) != '\0' ||
+            !llm_mcp_name_valid(name)) {
+            return 0;
+        }
+    }
+
+    count = llm_mcp_parse(llm_mcp_effective_config(), servers, NULL);
+    server = m326_find_server(servers, count, name);
+    if (server == NULL) {
+        written = snprintf(output, output_size,
+                           "MCP server %s is not configured.\n", name);
+        return written >= 0 && (size_t)written < output_size;
+    }
+
+    if (strcmp(llm_approval_name(), "full") != 0) {
+        written = snprintf(
+            output, output_size,
+            "MCP tools listing refused: FULL approval policy is required.\n");
+        return written >= 0 && (size_t)written < output_size;
+    }
+
+    if (!m326_resolve_auth(server, header, sizeof(header),
+                           error, sizeof(error))) {
+        written = snprintf(output, output_size, "%s\n", error);
+        return written >= 0 && (size_t)written < output_size;
+    }
+
+    (void)snprintf(call_arguments, sizeof(call_arguments),
+                   "%s list_tools", server->name);
+    if (!llm_mcp_run_result(llm_mcp_effective_config(), call_arguments,
+                            m258_mcp_stdio_exec, m258_mcp_http_exec,
+                            m258_mcp_sse_exec, NULL, &result)) {
+        return 0;
+    }
+
+    if (result.status != LLM_MCP_RES_SUCCESS) {
+        written = snprintf(
+            output, output_size,
+            "MCP tools listing failed for %s: %s\n",
+            server->name,
+            result.detail[0] != '\0' ? result.detail :
+                "transport execution failed");
+        return written >= 0 && (size_t)written < output_size;
+    }
+
+    written = snprintf(
+        output, output_size,
+        "MCP tools for %s:\n%s%s",
+        server->name, result.detail,
+        (result.detail[0] != '\0' &&
+         result.detail[strlen(result.detail) - 1U] != '\n') ? "\n" : "");
+    return written >= 0 && (size_t)written < output_size;
+}
+
+static int m326_token_storable(const char *token)
+{
+    const unsigned char *cursor;
+
+    if (token == NULL || *token == '\0' || strlen(token) >= 1024U) {
+        return 0;
+    }
+    cursor = (const unsigned char *)token;
+    while (*cursor != '\0') {
+        if (*cursor < 32U || *cursor == 127U || *cursor == '|') {
+            return 0;
+        }
+        ++cursor;
+    }
+    return 1;
+}
+
+static int m326_store_token_internal(const char *server,
+                                     const char *token,
+                                     unsigned long expires)
+{
+    char line[1536];
+    int written;
+
+    written = snprintf(line, sizeof(line), "%s|%s|%lu",
+                       server, token, expires);
+    if (written < 0 || (size_t)written >= sizeof(line)) {
+        return 0;
+    }
+    return m326_rewrite_store(m326_auth_path(), server, line);
+}
+
+int llm_mcp_auth_store_token(const char *server_name,
+                             const char *token,
+                             unsigned long expires,
+                             char *output,
+                             size_t output_size)
+{
+    llm_mcp_server_desc servers[LLM_MCP_MAX_SERVERS];
+    unsigned int count;
+    const llm_mcp_server_desc *server;
+    int written;
+
+    if (output == NULL || output_size == 0U ||
+        server_name == NULL || token == NULL) {
+        return 0;
+    }
+    output[0] = '\0';
+
+    count = llm_mcp_parse(llm_mcp_effective_config(), servers, NULL);
+    server = m326_find_server(servers, count, server_name);
+    if (server == NULL) {
+        written = snprintf(output, output_size,
+                           "MCP server %s is not configured.\n",
+                           server_name);
+        return written >= 0 && (size_t)written < output_size;
+    }
+
+    if (!llm_equal_ci(server->auth, "bearer-oauth") ||
+        !m326_token_storable(token)) {
+        written = snprintf(
+            output, output_size,
+            "Unsupported authentication token for MCP server %s.\n",
+            server->name);
+        return written >= 0 && (size_t)written < output_size;
+    }
+
+    if (!m326_store_token_internal(server->name, token, expires)) {
+        written = snprintf(
+            output, output_size,
+            "Unable to store the authentication token for %s.\n",
+            server->name);
+        return written >= 0 && (size_t)written < output_size;
+    }
+
+    written = snprintf(
+        output, output_size,
+        "Stored authentication token for %s (not shown).\n",
+        server->name);
+    return written >= 0 && (size_t)written < output_size;
+}
+
+static int m326_json_string(const char *json,
+                            const char *key,
+                            char *output,
+                            size_t output_size)
+{
+    char pattern[64];
+    const char *cursor;
+    size_t used;
+
+    if (json == NULL || key == NULL || output == NULL ||
+        output_size == 0U) {
+        return 0;
+    }
+    output[0] = '\0';
+
+    (void)snprintf(pattern, sizeof(pattern), "\"%s\"", key);
+    cursor = strstr(json, pattern);
+    if (cursor == NULL) {
+        return 0;
+    }
+    cursor += strlen(pattern);
+    while (*cursor == ' ' || *cursor == '\t') {
+        ++cursor;
+    }
+    if (*cursor != ':') {
+        return 0;
+    }
+    ++cursor;
+    while (*cursor == ' ' || *cursor == '\t') {
+        ++cursor;
+    }
+    if (*cursor != '"') {
+        return 0;
+    }
+    ++cursor;
+
+    used = 0U;
+    while (*cursor != '\0' && *cursor != '"' &&
+           used + 1U < output_size) {
+        if (*cursor == '\\' && cursor[1] != '\0') {
+            ++cursor;
+            if (*cursor == 'n') {
+                output[used++] = '\n';
+            } else if (*cursor == 'r') {
+                output[used++] = '\r';
+            } else if (*cursor == 't') {
+                output[used++] = '\t';
+            } else {
+                output[used++] = *cursor;
+            }
+            ++cursor;
+        } else {
+            output[used++] = *cursor++;
+        }
+    }
+    output[used] = '\0';
+    return *cursor == '"';
+}
+
+static int m326_json_long(const char *json,
+                          const char *key,
+                          unsigned long *value_out)
+{
+    char pattern[64];
+    const char *cursor;
+    char *end;
+
+    if (json == NULL || key == NULL || value_out == NULL) {
+        return 0;
+    }
+
+    (void)snprintf(pattern, sizeof(pattern), "\"%s\"", key);
+    cursor = strstr(json, pattern);
+    if (cursor == NULL) {
+        return 0;
+    }
+    cursor += strlen(pattern);
+    cursor = strchr(cursor, ':');
+    if (cursor == NULL) {
+        return 0;
+    }
+    ++cursor;
+
+    *value_out = strtoul(cursor, &end, 10);
+    return end != cursor;
+}
+
+static int m326_url_usable(const char *url)
+{
+    const unsigned char *cursor;
+
+    if (url == NULL ||
+        (strncmp(url, "http://", 7) != 0 &&
+         strncmp(url, "https://", 8) != 0) ||
+        strlen(url) >= 512U) {
+        return 0;
+    }
+
+    cursor = (const unsigned char *)url;
+    while (*cursor != '\0') {
+        if (*cursor <= (unsigned char)' ' ||
+            *cursor == (unsigned char)'"' ||
+            *cursor == (unsigned char)'\'' ||
+            *cursor == (unsigned char)'<' ||
+            *cursor == (unsigned char)'>' ||
+            *cursor == (unsigned char)'`' ||
+            *cursor == (unsigned char)'$') {
+            return 0;
+        }
+        ++cursor;
+    }
+    return 1;
+}
+
+static int m326_token_chars_ok(const char *text)
+{
+    const unsigned char *cursor;
+
+    if (text == NULL || *text == '\0') {
+        return 0;
+    }
+    cursor = (const unsigned char *)text;
+    while (*cursor != '\0') {
+        if (!(isalnum(*cursor) || *cursor == '_' || *cursor == '-' ||
+              *cursor == '.' || *cursor == '~')) {
+            return 0;
+        }
+        ++cursor;
+    }
+    return 1;
+}
+
+static int m326_read_file_text(const char *path,
+                               char *output,
+                               size_t output_size)
+{
+    FILE *file;
+    size_t used;
+    int ch;
+
+    if (output == NULL || output_size == 0U) {
+        return 0;
+    }
+    output[0] = '\0';
+
+    file = fopen(path, "r");
+    if (file == NULL) {
+        return 0;
+    }
+
+    used = 0U;
+    while ((ch = fgetc(file)) != EOF && used + 1U < output_size) {
+        if (ch != '\r') {
+            output[used++] = (char)ch;
+        }
+    }
+    output[used] = '\0';
+    (void)fclose(file);
+    return 1;
+}
+
+static int m326_curl_get(const char *url)
+{
+    char command[1024];
+    int written;
+    int status;
+
+    if (!m326_url_usable(url)) {
+        return 0;
+    }
+
+    while (remove(M326_HTTP_FILE) == 0) {
+    }
+    written = snprintf(
+        command, sizeof(command),
+        "curl --silent --show-error -m 20 -o %s \"%s\"",
+        M326_HTTP_FILE, url);
+    if (written < 0 || (size_t)written >= sizeof(command)) {
+        return 0;
+    }
+
+    status = system(command);
+    (void)chmod(M326_HTTP_FILE, 0600);
+    return (status & 1) != 0 && m326_file_exists(M326_HTTP_FILE);
+}
+
+static int m326_curl_post_form(const char *url, const char *data)
+{
+    FILE *file;
+    char command[1024];
+    int written;
+    int status;
+
+    if (!m326_url_usable(url) || data == NULL) {
+        return 0;
+    }
+
+    while (remove(M326_POST_FILE) == 0) {
+    }
+    file = fopen(M326_POST_FILE, "w");
+    if (file == NULL) {
+        return 0;
+    }
+    if (fputs(data, file) == EOF || fclose(file) != 0) {
+        while (remove(M326_POST_FILE) == 0) {
+        }
+        return 0;
+    }
+
+    while (remove(M326_HTTP_FILE) == 0) {
+    }
+    written = snprintf(
+        command, sizeof(command),
+        "curl --silent --show-error -m 20 --data @%s -o %s \"%s\"",
+        M326_POST_FILE, M326_HTTP_FILE, url);
+    if (written < 0 || (size_t)written >= sizeof(command)) {
+        while (remove(M326_POST_FILE) == 0) {
+        }
+        return 0;
+    }
+
+    status = system(command);
+    while (remove(M326_POST_FILE) == 0) {
+    }
+    (void)chmod(M326_HTTP_FILE, 0600);
+    return (status & 1) != 0 && m326_file_exists(M326_HTTP_FILE);
+}
+
+int llm_mcp_auth_device_text(const char *server_name,
+                             char *output,
+                             size_t output_size)
+{
+    llm_mcp_server_desc servers[LLM_MCP_MAX_SERVERS];
+    unsigned int count;
+    const llm_mcp_server_desc *server;
+    char origin[512];
+    char discovery_url[768];
+    char document[8192];
+    char device_endpoint[512];
+    char token_endpoint[512];
+    char device_code[512];
+    char user_code[256];
+    char verification_uri[512];
+    char post_data[1024];
+    unsigned long expires_in;
+    unsigned long interval;
+    unsigned long waited;
+    unsigned int attempts;
+    int written;
+    int found;
+
+    if (output == NULL || output_size == 0U || server_name == NULL) {
+        return 0;
+    }
+    output[0] = '\0';
+
+    count = llm_mcp_parse(llm_mcp_effective_config(), servers, NULL);
+    server = m326_find_server(servers, count, server_name);
+    if (server == NULL) {
+        written = snprintf(output, output_size,
+                           "MCP server %s is not configured.\n",
+                           server_name);
+        return written >= 0 && (size_t)written < output_size;
+    }
+
+    if (!llm_equal_ci(server->auth, "bearer-oauth") ||
+        (!llm_equal_ci(server->transport, "http") &&
+         !llm_equal_ci(server->transport, "sse"))) {
+        written = snprintf(
+            output, output_size,
+            "OAuth device flow is not configured for MCP server %s.\n",
+            server->name);
+        return written >= 0 && (size_t)written < output_size;
+    }
+
+    {
+        const char *scheme_end;
+        const char *path_start;
+        size_t length;
+
+        scheme_end = strstr(server->target, "://");
+        if (scheme_end == NULL) {
+            written = snprintf(output, output_size,
+                               "Invalid MCP server target.\n");
+            return written >= 0 && (size_t)written < output_size;
+        }
+        path_start = strchr(scheme_end + 3, '/');
+        length = path_start != NULL ?
+            (size_t)(path_start - server->target) :
+            strlen(server->target);
+        if (length >= sizeof(origin)) {
+            return 0;
+        }
+        memcpy(origin, server->target, length);
+        origin[length] = '\0';
+    }
+
+    (void)snprintf(discovery_url, sizeof(discovery_url),
+                   "%s/.well-known/oauth-authorization-server",
+                   origin);
+    if (!m326_curl_get(discovery_url) ||
+        !m326_read_file_text(M326_HTTP_FILE, document, sizeof(document)) ||
+        !m326_json_string(document, "device_authorization_endpoint",
+                          device_endpoint, sizeof(device_endpoint)) ||
+        !m326_json_string(document, "token_endpoint",
+                          token_endpoint, sizeof(token_endpoint)) ||
+        !m326_url_usable(device_endpoint) ||
+        !m326_url_usable(token_endpoint)) {
+        while (remove(M326_HTTP_FILE) == 0) {
+        }
+        written = snprintf(
+            output, output_size,
+            "MCP server %s does not advertise an OAuth device flow. "
+            "Use AGENT/MCP/AUTH %s TOKEN to store a token.\n",
+            server->name, server->name);
+        return written >= 0 && (size_t)written < output_size;
+    }
+
+    if (!m326_curl_post_form(device_endpoint, "client_id=ovms-agent") ||
+        !m326_read_file_text(M326_HTTP_FILE, document, sizeof(document)) ||
+        !m326_json_string(document, "device_code",
+                          device_code, sizeof(device_code)) ||
+        !m326_token_chars_ok(device_code) ||
+        !m326_json_string(document, "user_code",
+                          user_code, sizeof(user_code)) ||
+        !m326_json_string(document, "verification_uri",
+                          verification_uri, sizeof(verification_uri)) &&
+            !m326_json_string(document, "verification_url",
+                              verification_uri, sizeof(verification_uri))) {
+        while (remove(M326_HTTP_FILE) == 0) {
+        }
+        written = snprintf(
+            output, output_size,
+            "OAuth device authorization request failed for %s.\n",
+            server->name);
+        return written >= 0 && (size_t)written < output_size;
+    }
+
+    expires_in = 300UL;
+    interval = 5UL;
+    waited = 0UL;
+    (void)m326_json_long(document, "expires_in", &expires_in);
+    (void)m326_json_long(document, "interval", &interval);
+    if (expires_in == 0UL || expires_in > 600UL) {
+        expires_in = 300UL;
+    }
+    if (interval == 0UL || interval > 60UL) {
+        interval = 5UL;
+    }
+
+    written = snprintf(
+        output, output_size,
+        "Visit %s and enter code %s. Waiting for approval...\n",
+        verification_uri, user_code);
+    if (written < 0 || (size_t)written >= output_size) {
+        while (remove(M326_HTTP_FILE) == 0) {
+        }
+        return 0;
+    }
+
+    found = 0;
+    attempts = 0U;
+    while (waited <= expires_in && attempts < 60U) {
+        char wait_command[64];
+        int wait_status;
+
+        (void)snprintf(wait_command, sizeof(wait_command),
+                       "WAIT 00:00:%02lu", interval);
+        wait_status = system(wait_command);
+        (void)wait_status;
+        waited += interval;
+        ++attempts;
+
+        (void)snprintf(
+            post_data, sizeof(post_data),
+            "grant_type=urn:ietf:params:oauth:grant-type:device_code"
+            "&device_code=%s&client_id=ovms-agent",
+            device_code);
+        if (!m326_curl_post_form(token_endpoint, post_data) ||
+            !m326_read_file_text(M326_HTTP_FILE, document,
+                                 sizeof(document))) {
+            continue;
+        }
+
+        {
+            char access_token[1024];
+            char error_text[128];
+            unsigned long token_expires;
+
+            if (m326_json_string(document, "access_token",
+                                 access_token, sizeof(access_token)) &&
+                m326_token_storable(access_token)) {
+                token_expires = 3600UL;
+                (void)m326_json_long(document, "expires_in",
+                                     &token_expires);
+                if (!m326_store_token_internal(
+                        server->name, access_token,
+                        (unsigned long)time(NULL) + token_expires)) {
+                    while (remove(M326_HTTP_FILE) == 0) {
+                    }
+                    written = snprintf(
+                        output, output_size,
+                        "Unable to store the authentication token for %s.\n",
+                        server->name);
+                    return written >= 0 &&
+                           (size_t)written < output_size;
+                }
+                while (remove(M326_HTTP_FILE) == 0) {
+                }
+                written = snprintf(
+                    output + strlen(output), output_size - strlen(output),
+                    "Authentication stored for %s (not shown).\n",
+                    server->name);
+                return written >= 0 &&
+                       (size_t)written < output_size;
+            }
+
+            if (m326_json_string(document, "error", error_text,
+                                 sizeof(error_text))) {
+                if (strcmp(error_text, "authorization_pending") == 0) {
+                    continue;
+                }
+                if (strcmp(error_text, "slow_down") == 0) {
+                    interval += 5UL;
+                    if (interval > 60UL) {
+                        interval = 60UL;
+                    }
+                    continue;
+                }
+                while (remove(M326_HTTP_FILE) == 0) {
+                }
+                written = snprintf(
+                    output + strlen(output), output_size - strlen(output),
+                    "Authentication failed for %s: %s.\n",
+                    server->name, error_text);
+                return written >= 0 && (size_t)written < output_size;
+            }
+        }
+    }
+
+    while (remove(M326_HTTP_FILE) == 0) {
+    }
+    written = snprintf(
+        output + strlen(output), output_size - strlen(output),
+        "Authentication timed out for %s. No token was stored.\n",
+        server->name);
+    return written >= 0 && (size_t)written < output_size;
+}
+
+
 #undef llm_approval_name
 #undef llm_approval_text
 #undef llm_show_approval
@@ -3728,7 +5311,7 @@ void llm_show_mcp_call(const char *arguments)
 {
     char output[4096];
 
-    if (!llm_mcp_call_text(getenv("OVMS_AGENT_MCP_SERVERS"),
+    if (!llm_mcp_call_text(llm_mcp_effective_config(),
                            arguments, output, sizeof(output))) {
         (void)puts(
             "Usage: AGENT/MCP/CALL <server-name> <tool-name> [arguments]");

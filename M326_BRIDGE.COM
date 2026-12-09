@@ -1,0 +1,5 @@
+$! M326 fake MCP bridge launcher (test fixture).
+$ SET NOON
+$ SET DEFAULT 'F$PARSE(F$ENVIRONMENT("PROCEDURE"),,,"DIRECTORY")'
+$ MCR [.BUILD]M326_FAKE_BRIDGE.EXE 'P1' 'P2'
+$ EXIT $STATUS

@@ -146,6 +146,12 @@ M325 adds `SRC/PLUGIN_ABI.H` and `SRC/PLUGIN_MANAGER.C`. A plugin is a shareable
 
 Loading is disabled unless `plugins_enabled=ON`. `PLUGIN/LOAD` additionally requires full approval and a `[y/N]` confirmation. The loader never changes approval policy or process privileges. Plugins run in-process, so VMS cannot isolate a crashing or memory-corrupting callback; see `DOC/M325_PLUGIN_ABI.MD`. This is a native substitute for the TypeScript plugin system, not Node parity.
 
+### MCP server management and authentication
+
+M326 adds managed MCP configuration on top of the mature M241-M258 transport layer in `SRC/LLM_PARITY_M258.C`. Servers live in `SYS$LOGIN:OVMS_AGENT_MCP.DAT` (a project `OVMS_AGENT_MCP.DAT` in the current directory shadows it), with the legacy `OVMS_AGENT_MCP_SERVERS` logical honored when no store exists. Entries are `name|transport|target|auth`. `AGENT/MCP/ADD` and `AGENT/MCP/REMOVE` rewrite the store through a temporary sibling file, preserving unrelated lines and comments verbatim.
+
+Auth specs are references, never inline secrets: `none`, `bearer-env:VARNAME`, `header:Name={env:VARNAME}`, or `bearer-oauth`. OAuth tokens live in `SYS$LOGIN:OVMS_AGENT_MCP_AUTH.DAT`, written with restrictive protection and never printed; list/status output shows only auth kind and state (missing/stored/expired) and redacts URL userinfo. `AGENT/MCP/AUTH server TOKEN` prompts without echo via `secret_read`; `AGENT/MCP/AUTH server` runs the OAuth device authorization flow (discovery, device request, bounded polling) when the server advertises it. Resolved headers are passed to the existing bridge executors through the `auth_header=` request-file line and removed with the request file. `AGENT/MCP/LIST`, `AGENT/MCP/STATUS`, and `AGENT/MCP/TOOLS` expose management, health, and tool inventory. `AGENT/MCP/ADD`, `REMOVE`, and `AUTH` are refused over the HTTP service API.
+
 ## Settings and profile persistence
 
 Ordinary settings:

@@ -607,6 +607,22 @@ int llm_mcp_call_text(const char *config,
 void llm_show_mcp(void);
 void llm_show_mcp_info(const char *arguments);
 void llm_show_mcp_call(const char *arguments);
+int llm_mcp_add_text(const char *arguments,
+                     char *output, size_t output_size);
+int llm_mcp_remove_text(const char *arguments,
+                        char *output, size_t output_size);
+int llm_mcp_list_text(char *output, size_t output_size);
+int llm_mcp_status_text(const char *arguments,
+                        char *output, size_t output_size);
+int llm_mcp_tools_text(const char *arguments,
+                       char *output, size_t output_size);
+int llm_mcp_auth_store_token(const char *server,
+                             const char *token,
+                             unsigned long expires,
+                             char *output, size_t output_size);
+int llm_mcp_auth_device_text(const char *server,
+                             char *output, size_t output_size);
+void llm_test_mcp_store(const char *store, const char *auth);
 
 typedef int (*llm_mcp_executor_fn)(
     const char *target,

@@ -393,6 +393,19 @@
  raises approval policy or process privileges.  ABI v1 accepts read-only
  tools only, plus commands and bounded pre-request/tool-result hooks.
 
+3 MCP_SERVERS
+ Files:
+   SYS$LOGIN:OVMS_AGENT_MCP.DAT        user server store
+   OVMS_AGENT_MCP.DAT                  project store (shadows user store)
+   SYS$LOGIN:OVMS_AGENT_MCP_AUTH.DAT   OAuth token store (restrictive)
+
+ Server lines are name|transport|target|auth.  The legacy
+ OVMS_AGENT_MCP_SERVERS logical is still honored when no store file exists.
+ Auth values are references only: none, bearer-env:VARNAME,
+ header:Name={env:VARNAME}, or bearer-oauth.  Inline secrets are rejected
+ when a server is added.  Tokens live only in the auth store and are sent to
+ the bridge in the request file, never printed by list/status/tools output.
+
 2 COMMANDS
  The command topics are grouped by purpose.  Slash commands are written
  literally in each entry; HELP topic keys use underscores for simple OpenVMS
@@ -1285,6 +1298,52 @@
  Command: AGENT/MCP/EXEC ...
  Performs: Executes and records one approved MCP call.
  Use when: The MCP call has been reviewed/approved and external execution is intended.
+
+4 AGENT_MCP_ADD
+ Command: AGENT/MCP/ADD name transport target [auth]
+ Performs: Adds or replaces one MCP server in OVMS_AGENT_MCP.DAT after
+ confirmation.  Transport is stdio, http, or sse.  Auth is none (default),
+ bearer-env:VARNAME, bearer-oauth, or header:Name={env:VARNAME}.
+ Use when: Configuring a remote or local MCP server without editing files.
+ Notes: Inline secret values are rejected.  Unrelated lines in the store
+   file are preserved.  A project OVMS_AGENT_MCP.DAT in the current
+   directory shadows the SYS$LOGIN store for reading and writing.
+
+4 AGENT_MCP_REMOVE
+ Command: AGENT/MCP/REMOVE name
+ Performs: Removes one MCP server and its stored OAuth token after
+ confirmation.
+ Use when: Retiring an MCP integration.
+
+4 AGENT_MCP_LIST
+ Command: AGENT/MCP/LIST
+ Performs: Lists MCP servers with authentication kind and state.  Target
+   URL userinfo is redacted; token values are never printed.
+ Use when: Reviewing configured integrations and auth health at a glance.
+
+4 AGENT_MCP_STATUS
+ Command: AGENT/MCP/STATUS [server]
+ Performs: Shows one server's transport, redacted target, authentication
+   state, and bridge configuration, or the full list when no server is named.
+ Use when: Diagnosing why a call or tools listing failed.
+
+4 AGENT_MCP_TOOLS
+ Command: AGENT/MCP/TOOLS server
+ Performs: Lists tools from one MCP server through the guarded bridge.
+ Use when: Discovering what a configured server offers before calling it.
+ Notes: Requires FULL approval and network-policy allow for remote
+   transports.  Missing or expired authentication is reported by name
+   without printing any token.
+
+4 AGENT_MCP_AUTH
+ Command: AGENT/MCP/AUTH server [TOKEN]
+ Performs: Authenticates one bearer-oauth MCP server.  With TOKEN, prompts
+   for the access token without echo and stores it in
+   SYS$LOGIN:OVMS_AGENT_MCP_AUTH.DAT with restrictive protection.  Without
+   TOKEN, runs the OAuth device authorization flow when the server
+   advertises one and polls until approval or timeout.
+ Use when: A server requires OAuth; tokens are never entered on the command
+   line and never printed.
 
 4 AGENT_LANG
  Command: AGENT/LANG

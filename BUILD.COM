@@ -2334,6 +2334,54 @@ $     GOTO FINISH
 $ ENDIF
 $
 $!-----------------------------------------------------------
+$! M326 MCP management and authentication regression.
+$!-----------------------------------------------------------
+$ CC/OBJECT=[.BUILD]M326_FAKE_BRIDGE.OBJ -
+/STANDARD=RELAXED_ANSI89 -
+/PREFIX_LIBRARY_ENTRIES=ALL_ENTRIES -
+/INCLUDE_DIRECTORY=([.SRC]) -
+[.SRC]M326_FAKE_BRIDGE.C
+$ IF .NOT. $STATUS THEN GOTO COMPILE_ERROR
+$ CC/OBJECT=[.BUILD]M326_MCP_TEST.OBJ -
+/STANDARD=C99 -
+/PREFIX_LIBRARY_ENTRIES=ALL_ENTRIES -
+/INCLUDE_DIRECTORY=([.SRC]) -
+[.SRC]M326_MCP_TEST.C
+$ IF .NOT. $STATUS THEN GOTO COMPILE_ERROR
+$
+$ LINK/EXECUTABLE=[.BUILD]M326_FAKE_BRIDGE.EXE -
+[.BUILD]M326_FAKE_BRIDGE.OBJ
+$ IF .NOT. $STATUS
+$ THEN
+$     FINAL_STATUS = $STATUS
+$     WRITE SYS$OUTPUT "Link failed for M326_FAKE_BRIDGE.EXE."
+$     GOTO FINISH
+$ ENDIF
+$
+$ LINK/EXECUTABLE=[.BUILD]M326_MCP_TEST.EXE -
+[.BUILD]M326_MCP_TEST.OBJ, -
+[.BUILD]AGENT.OBJ, -
+[.BUILD]COMMAND_MODULES.OPT/OPTIONS, -
+[.BUILD]PROJECT.OBJ, -
+[.BUILD]LLM_MODULES.OPT/OPTIONS, -
+[.BUILD]EDIT.OBJ, -
+[.BUILD]UTIL.OBJ
+$ IF .NOT. $STATUS
+$ THEN
+$     FINAL_STATUS = $STATUS
+$     WRITE SYS$OUTPUT "Link failed for M326_MCP_TEST.EXE."
+$     GOTO FINISH
+$ ENDIF
+$
+$ RUN [.BUILD]M326_MCP_TEST
+$ IF .NOT. $STATUS
+$ THEN
+$     FINAL_STATUS = $STATUS
+$     WRITE SYS$OUTPUT "Regression test M326_MCP_TEST.EXE failed."
+$     GOTO FINISH
+$ ENDIF
+$
+$!-----------------------------------------------------------
 $! Publish the verified executable used by @OVMS_AGENT.
 $! Do this only after every regression has passed.
 $!-----------------------------------------------------------
