@@ -156,6 +156,20 @@ static int main_one_shot(agent_state *state,
 
     json_mode = main_equal_ci(mode, "JSON");
 
+    if (spec != NULL && main_starts_ci(spec, "SERVER/START")) {
+        char server_command[256];
+        size_t length;
+
+        length = strlen(spec);
+        if (length >= sizeof(server_command)) {
+            length = sizeof(server_command) - 1U;
+        }
+        (void)memcpy(server_command, spec, length);
+        server_command[length] = '\0';
+        command_execute(state, server_command);
+        return EXIT_SUCCESS;
+    }
+
     if (state == NULL || spec == NULL || *spec == '\0' ||
         !main_starts_ci(spec, "DCL ")) {
         if (json_mode) {
