@@ -6,6 +6,14 @@ The changelog is maintained from M278 forward. Earlier history remains available
 
 ## Unreleased
 
+## M323 — Full-screen TUI
+
+- Added `SRC/TUI_SCREEN.C/.H`: a host-testable screen model with title, status, transcript, approval, and input panes plus a complete ANSI frame renderer.
+- Added `SRC/TUI_MAIN.INC` to `MAIN.C`: alternate-screen shell with fixed header, scrolling transcript region, fixed input row, `/palette`, `/clear`, and `/exit`.
+- Added `tui_enabled` setting. Dumb, redirected, or too-small terminals automatically keep the line-oriented loop; `OVMS_AGENT_TUI=OFF` forces line mode.
+- Approval prompts remain explicit text and are never auto-accepted; meaning is never encoded in color alone.
+- Added an M323 screen-model regression covering 80x24 and 132x50 frames, row widths, required labels, resize bounds, and transcript clearing.
+
 ## M322 — Session export/sharing and read-only HTTP API
 
 - Extended `AGENT/SESSION/EXPORT` to write redacted Markdown (`.MD`), HTML (`.HTML`/`.HTM`), or plain text, removing credential-looking fields, bearer values, and known token prefixes.

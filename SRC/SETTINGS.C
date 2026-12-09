@@ -58,7 +58,8 @@ static setting_entry setting_entries[] = {
     { "server_port", "8080", "", 0, SETTINGS_SOURCE_DEFAULT },
     { "server_token", "", "", 0, SETTINGS_SOURCE_DEFAULT },
     { "share_endpoint", "", "", 0, SETTINGS_SOURCE_DEFAULT },
-    { "share_token", "", "", 0, SETTINGS_SOURCE_DEFAULT }
+    { "share_token", "", "", 0, SETTINGS_SOURCE_DEFAULT },
+    { "tui_enabled", "OFF", "", 0, SETTINGS_SOURCE_DEFAULT }
 };
 
 static int settings_loaded;

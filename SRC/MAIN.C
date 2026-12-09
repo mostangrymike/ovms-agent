@@ -7,10 +7,12 @@
 #include "command.h"
 #include "command_internal.h"
 #include "ANSI_TERM.H"
+#include "SETTINGS.H"
 
 #include "command_input_m149.inc"
 #include "command_input_m251.inc"
 #include "COMMAND_INPUT_M299.INC"
+#include "TUI_MAIN.INC"
 
 #define MAIN_FAILURE_STATUS 0x10000002U
 #define MAIN_ONESHOT_OUTPUT 8192U
@@ -252,6 +254,10 @@ int main(void)
         final_status = main_one_shot(&state, one_shot, result_mode);
         agent_shutdown(&state);
         return final_status;
+    }
+
+    if (tui_should_start()) {
+        tui_run(&state);
     }
 
     while (agent_is_running(&state)) {

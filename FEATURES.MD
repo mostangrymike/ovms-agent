@@ -105,6 +105,10 @@ Each command that changes project files through guarded writes is recorded as on
 
 `SERVER/START [port]` runs a GET-only HTTP API bound to `127.0.0.1` with bearer-token authentication. Routes are `/health`, `/sessions`, `/sessions/<id>`, and `/sessions/<id>/transcript`; there are no write or command routes. `AGENT/SESSION/SHARE <id>` optionally uploads the redacted Markdown export to a configured endpoint only under full approval and network policy.
 
+## Full-screen TUI
+
+Setting `tui_enabled` starts a full-screen shell on ANSI terminals of at least 40x10: fixed header, scrolling transcript region, fixed input row. `/palette`, `/clear`, and `/exit` are built in; normal commands, multiline input, and explicit approval prompts still work. Dumb, redirected, or too-small terminals fall back to line mode. `OVMS_AGENT_TUI=OFF` forces line mode; width/height can be overridden for wide terminals or testing.
+
 ## Guarded source changes
 
 OVMS Agent can create and modify project files through guarded OpenVMS-aware paths.

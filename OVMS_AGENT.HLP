@@ -356,6 +356,27 @@
  settings file itself is credential-bearing and should stay outside the
  repository with restrictive protection.
 
+3 TUI
+ Setting:
+   tui_enabled   OFF|ON  start the full-screen TUI at startup
+
+ When ON and SYS$OUTPUT is an ANSI-capable terminal of at least 40x10,
+ OVMS Agent starts a full-screen shell with a fixed header, a scrolling
+ transcript region, and a fixed input row.  The normal command engine and
+ multiline input continue to work inside it.  /palette lists commands,
+ /clear clears the transcript region, and /exit or /quit leaves the TUI.
+ Otherwise the ordinary line-oriented interface is used unchanged.
+
+ Approval prompts are written into the scrolling region and still require an
+ explicit answer; the TUI never accepts them automatically.  Meaning is never
+ encoded in color alone.
+
+ The terminal height comes from the terminal driver.  Width is 80 columns by
+ default because not every driver reports it; set OVMS_AGENT_TUI_WIDTH (for
+ example 132) before startup to match a wider terminal.  OVMS_AGENT_TUI_WIDTH
+ and OVMS_AGENT_TUI_HEIGHT overrides are useful for testing, and
+ OVMS_AGENT_TUI=OFF forces line mode.
+
 2 COMMANDS
  The command topics are grouped by purpose.  Slash commands are written
  literally in each entry; HELP topic keys use underscores for simple OpenVMS

@@ -9,8 +9,9 @@
 These files document behavior that is still current:
 
 - `M299_NATIVE_MULTILINE_INPUT.MD`;
-- `M300_BLOCKING_DEFAULT_TRANSPORT.MD`; and
-- `M301_LARGE_MULTILINE_PROMPTS.MD`.
+- `M300_BLOCKING_DEFAULT_TRANSPORT.MD`;
+- `M301_LARGE_MULTILINE_PROMPTS.MD`; and
+- `M323_TUI.MD`.
 
 ## Historical milestone records
 

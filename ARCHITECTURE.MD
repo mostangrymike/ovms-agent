@@ -47,6 +47,12 @@ The legacy `AGENT/MULTILINE`, `AGENT/CREATE/MULTILINE`, and `AGENT/REPAIR/MULTIL
 
 `OVMS_AGENT.HLP` is the authoritative human-oriented command/SETTINGS reference. User-visible command/settings changes must update it in the same milestone.
 
+### Full-screen TUI
+
+M323 adds `SRC/TUI_SCREEN.C` (host-testable screen model and ANSI frame renderer) and `SRC/TUI_MAIN.INC`, included by `MAIN.C`. When `tui_enabled` is ON, SYS$OUTPUT is an ANSI terminal, and the screen is at least 40x10, startup enters an alternate-screen shell with a fixed two-row header, a scrolling transcript region, and a fixed input row. `/palette`, `/clear`, and `/exit` are handled by the shell; every other input goes through the normal command engine, so multiline input and approval prompts retain their existing behavior. Approval prompts are never auto-accepted and are plain labeled text rather than color-only signals.
+
+Terminal height comes from `DVI$_TT_PAGE`; width defaults to 80 columns because not every terminal driver exposes it, with `OVMS_AGENT_TUI_WIDTH`/`OVMS_AGENT_TUI_HEIGHT` overrides. `OVMS_AGENT_TUI=OFF` forces line mode, and any dumb, redirected, or too-small terminal falls back to the line-oriented loop.
+
 ## Project and RMS layer
 
 The project/RMS layer handles:
