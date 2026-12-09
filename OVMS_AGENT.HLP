@@ -382,6 +382,17 @@
  and OVMS_AGENT_TUI_HEIGHT overrides are useful for testing, and
  OVMS_AGENT_TUI=OFF forces line mode.
 
+3 PLUGINS
+ Setting:
+   plugins_enabled   OFF|ON  allow explicit native plugin loading
+
+ Native plugins are OpenVMS shareable images exporting OVMS_PLUGIN_MANIFEST.
+ They run in-process with OVMS Agent privileges; VMS cannot sandbox a
+ crashing in-process plugin.  PLUGIN/LOAD requires full approval and an
+ explicit [y/N] confirmation even when plugins_enabled is ON.  Loading never
+ raises approval policy or process privileges.  ABI v1 accepts read-only
+ tools only, plus commands and bounded pre-request/tool-result hooks.
+
 2 COMMANDS
  The command topics are grouped by purpose.  Slash commands are written
  literally in each entry; HELP topic keys use underscores for simple OpenVMS
@@ -1527,6 +1538,29 @@
  Use when: Attaching one or more terminals to the same long-running session.
  Notes: Uses server_port and server_token.  /exit or /quit leaves the client
    without stopping the server.
+
+4 PLUGIN_LOAD
+ Command: PLUGIN/LOAD path
+ Performs: Loads one native plugin shareable image after validating its ABI
+ manifest and calling its init entry point.
+ Use when: Explicitly enabling a trusted native extension for this process.
+ Notes: Requires plugins_enabled=ON, full approval, and [y/N] confirmation.
+   Registration is staged during init and committed only on success.  The
+   loader never raises approval policy or process privileges.
+
+4 PLUGIN_LIST
+ Command: PLUGIN/LIST
+ Performs: Lists loaded plugins with version, tool/command/hook counts,
+   failure count, and image path.
+ Use when: Inspecting active extensions or diagnosing a failed callback.
+
+4 PLUGIN_UNLOAD
+ Command: PLUGIN/UNLOAD name
+ Performs: Disables one plugin's tools, commands, and hooks and calls its
+   terminate entry point when present.
+ Use when: Removing an extension without restarting OVMS Agent.
+ Notes: Requires full approval and confirmation.  The shareable image remains
+   mapped for the process lifetime but its callbacks are deactivated.
 
 4 SESSION_EXEC
  Command: AGENT/SESSION/EXEC <id> [goal]

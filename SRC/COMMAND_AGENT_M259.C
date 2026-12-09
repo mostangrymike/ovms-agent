@@ -22,6 +22,7 @@
 #include "LSP_CLIENT.H"
 #include "SERVER_HTTP.H"
 #include "SETTINGS.H"
+#include "PLUGIN_MANAGER.H"
 
 #include "command_agent_execute_dry.inc"
 static void command_agent_approve(
@@ -49,6 +50,12 @@ void command_server_attach(agent_state *state,
                            const char *arguments);
 void command_agent_share(agent_state *state,
                          const char *arguments);
+void command_plugin_load(agent_state *state,
+                         const char *arguments);
+void command_plugin_list(agent_state *state,
+                         const char *arguments);
+void command_plugin_unload(agent_state *state,
+                           const char *arguments);
 
 int llm_net_check(const char *url, char *detail, size_t detail_size);
 
@@ -456,6 +463,9 @@ static const command_entry agent_commands[] = {
     { "SERVER/START", "Start the read-only HTTP API on localhost: SERVER/START [port]", command_server_start },
     { "SERVER/ATTACH", "Attach a CLI client to one server session: SERVER/ATTACH id", command_server_attach },
     { "AGENT/SESSION/SHARE", "Upload one redacted session export: AGENT/SESSION/SHARE id", command_agent_share },
+    { "PLUGIN/LOAD", "Load one approved native plugin shareable image: PLUGIN/LOAD path", command_plugin_load },
+    { "PLUGIN/LIST", "List loaded native plugins", command_plugin_list },
+    { "PLUGIN/UNLOAD", "Unload one native plugin by name: PLUGIN/UNLOAD name", command_plugin_unload },
     { "AGENT/PROJECT/MAP", "Show bounded repository map", command_agent_project_map },
     { "AGENT/PROJECT/FILES", "Show bounded repository file inventory", command_agent_project_files },
     { "AGENT/PROJECT/SOURCES", "Show likely source files", command_agent_project_src },
@@ -1182,6 +1192,118 @@ void command_server_attach(agent_state *state, const char *arguments)
             (void)putchar('\n');
         }
     }
+}
+
+void command_plugin_load(agent_state *state, const char *arguments)
+{
+    char path[1024];
+    char diagnostic[512];
+    char answer[64];
+    const char *cursor;
+    size_t length;
+
+    (void)state;
+
+    if (strcmp(llm_approval_name(), "full") != 0) {
+        (void)puts("PLUGIN/LOAD requires full approval.");
+        return;
+    }
+
+    if (!settings_effective_bool("plugins_enabled", NULL, 0)) {
+        (void)puts(
+            "Plugins are disabled. Set plugins_enabled=ON to allow loading.");
+        return;
+    }
+
+    if (arguments == NULL) {
+        (void)puts("Usage: PLUGIN/LOAD path");
+        return;
+    }
+
+    cursor = arguments;
+    while (*cursor == ' ' || *cursor == '\t') {
+        ++cursor;
+    }
+    length = strlen(cursor);
+    while (length > 0U &&
+           (cursor[length - 1U] == ' ' ||
+            cursor[length - 1U] == '\t' ||
+            cursor[length - 1U] == '\r' ||
+            cursor[length - 1U] == '\n')) {
+        --length;
+    }
+    if (length == 0U || length >= sizeof(path)) {
+        (void)puts("Usage: PLUGIN/LOAD path");
+        return;
+    }
+    (void)memcpy(path, cursor, length);
+    path[length] = '\0';
+
+    (void)printf(
+        "Load native plugin %s in this process [y/N]? ", path);
+    (void)fflush(stdout);
+    if (fgets(answer, sizeof(answer), stdin) == NULL ||
+        (answer[0] != 'y' && answer[0] != 'Y')) {
+        (void)puts("Plugin load cancelled.");
+        return;
+    }
+
+    if (!plugin_manager_load(path, 1, diagnostic, sizeof(diagnostic))) {
+        (void)printf("Plugin load failed: %s\n",
+                     diagnostic[0] != '\0' ? diagnostic :
+                     plugin_manager_diagnostics());
+        return;
+    }
+
+    (void)printf("%s\n", diagnostic);
+}
+
+void command_plugin_list(agent_state *state, const char *arguments)
+{
+    char text[8192];
+
+    (void)state;
+    if (arguments != NULL && *arguments != '\0') {
+        (void)puts("Usage: PLUGIN/LIST");
+        return;
+    }
+
+    (void)plugin_manager_list_text(text, sizeof(text));
+    (void)fputs(text, stdout);
+}
+
+void command_plugin_unload(agent_state *state, const char *arguments)
+{
+    char diagnostic[512];
+    char prompt[640];
+
+    (void)state;
+
+    if (strcmp(llm_approval_name(), "full") != 0) {
+        (void)puts("PLUGIN/UNLOAD requires full approval.");
+        return;
+    }
+
+    if (arguments == NULL || *arguments == '\0') {
+        (void)puts("Usage: PLUGIN/UNLOAD name");
+        return;
+    }
+
+    (void)snprintf(prompt, sizeof(prompt),
+                   "Unload plugin %s [y/N]? ", arguments);
+    if (!command_agent_snapshot_confirm(prompt)) {
+        (void)puts("Plugin unload cancelled.");
+        return;
+    }
+
+    if (!plugin_manager_unload(arguments, diagnostic, sizeof(diagnostic))) {
+        (void)printf("Plugin unload failed: %s\n",
+                     diagnostic[0] != '\0' ? diagnostic :
+                     plugin_manager_diagnostics());
+        return;
+    }
+
+    (void)printf("%s\n", diagnostic);
 }
 
 void command_agent_share(agent_state *state, const char *arguments)

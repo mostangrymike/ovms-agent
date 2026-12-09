@@ -305,7 +305,8 @@ int server_command_allowed(const char *command)
         "AGENT/SESSION/SHARE",
         "DCL",
         "RUN",
-        "SERVER/",
+        "SERVER",
+        "PLUGIN",
         "TUI",
         "EDIT",
         NULL

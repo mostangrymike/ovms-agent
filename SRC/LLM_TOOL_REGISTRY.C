@@ -6,6 +6,7 @@
 #include "LLM_TOOL_REGISTRY.H"
 #include "LLM_M312_SEARCH.INC"
 #include "DISCOVERY.H"
+#include "PLUGIN_MANAGER.H"
 
 static const llm_tool_descriptor tool_registry[] = {
     { "list_directory", LLM_TOOL_LIST_DIRECTORY, 1, 0, 0, 0 },
@@ -155,7 +156,7 @@ const llm_tool_descriptor *llm_tool_find(const char *name)
         }
     }
 
-    return NULL;
+    return plugin_tool_find(name);
 }
 
 int llm_tool_is_read(const llm_tool_descriptor *descriptor)
@@ -179,6 +180,11 @@ char *llm_tool_execute_read(
 
     if (descriptor == NULL || !descriptor->allows_read) {
         return NULL;
+    }
+
+    if (descriptor->kind == LLM_TOOL_PLUGIN) {
+        (void)printf("Tool executed: plugin %s\n", descriptor->name);
+        return plugin_tool_execute(descriptor, arguments);
     }
 
     tool_output = NULL;

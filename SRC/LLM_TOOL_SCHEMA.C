@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include "LLM_TOOL_SCHEMA.H"
 #include "LLM_AUTO.H"
+#include "PLUGIN_MANAGER.H"
 
 static int schema_read_tools(FILE *file)
 {
@@ -98,6 +99,7 @@ static int schema_extension_tools(FILE *file, int include_subagent)
 {
     if (file == NULL) return 0;
     if (fputc(',', file) == EOF || !schema_skill_tool(file)) return 0;
+    if (!plugin_write_tools_schema(file)) return 0;
     if (include_subagent) {
         if (fputc(',', file) == EOF || !schema_subagent_tool(file)) return 0;
     }

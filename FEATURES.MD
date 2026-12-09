@@ -107,7 +107,11 @@ Each command that changes project files through guarded writes is recorded as on
 
 ## Service and client mode
 
-The server process owns session command execution for attached clients. The versioned API adds `POST /v1/sessions/<id>/command`, and `SERVER/ATTACH <id>` is the CLI client that sends it. Multiple clients can attach to the same session, and the server survives client exits. Commands run under the server's approval policy; `SETTINGS`, `DCL`, approval-changing, share, server, and TUI commands are refused over the API, and the policy is restored after each command. `SERVER_START.COM`/`SERVER_RUN.COM` provide batch supervision and restart logging.
+The server process owns session command execution for attached clients. The versioned API adds `POST /v1/sessions/<id>/command`, and `SERVER/ATTACH <id>` is the CLI client that sends it. Multiple clients can attach to the same session, and the server survives client exits. Commands run under the server's approval policy; `SETTINGS`, `DCL`, approval-changing, share, server, plugin, and TUI commands are refused over the API, and the policy is restored after each command. `SERVER_START.COM`/`SERVER_RUN.COM` provide batch supervision and restart logging.
+
+## Native plugins
+
+OpenVMS shareable images can implement the version 1 plugin ABI in `SRC/PLUGIN_ABI.H`. `PLUGIN/LOAD path` validates the manifest, runs init with staged tool/command/hook registration, and commits only on success. `PLUGIN/LIST` and `PLUGIN/UNLOAD name` inspect and disable plugins. Loading is off by default and requires `plugins_enabled=ON`, full approval, and confirmation. ABI v1 tools are read-only. Plugins run in-process, so a crashing plugin can crash OVMS Agent; load only trusted images.
 
 ## Full-screen TUI
 

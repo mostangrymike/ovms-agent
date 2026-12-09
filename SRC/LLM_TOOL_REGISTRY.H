@@ -14,7 +14,8 @@ typedef enum llm_tool_kind {
     LLM_TOOL_RUN_BUILD = 8,
     LLM_TOOL_BUILD_SOURCE = 9,
     LLM_TOOL_SUBAGENT = 10,
-    LLM_TOOL_LOAD_SKILL = 11
+    LLM_TOOL_LOAD_SKILL = 11,
+    LLM_TOOL_PLUGIN = 12
 } llm_tool_kind;
 
 typedef struct llm_tool_descriptor {

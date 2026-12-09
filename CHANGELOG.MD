@@ -6,6 +6,14 @@ The changelog is maintained from M278 forward. Earlier history remains available
 
 ## Unreleased
 
+## M325 — Native plugin ABI
+
+- Added stable `SRC/PLUGIN_ABI.H` v1 with manifest, init/terminate entry points, and host callbacks for tool registration, command registration, event subscription, and logging.
+- Added `SRC/PLUGIN_MANAGER.C`: `LIB$FIND_IMAGE_SYMBOL` loading, manifest and structure validation, staged registration with rollback on init failure, bounded plugin records, read-only tool enforcement, hook text isolation, and unload by deactivation.
+- Added `plugins_enabled` (default OFF), `PLUGIN/LOAD`, `PLUGIN/LIST`, and `PLUGIN/UNLOAD`. Loading requires full approval and explicit confirmation and never changes approval policy or process privileges.
+- Added a sample plugin contributing one read-only tool, one command, and one tool-result hook, plus an incompatible-ABI fixture and `M325_PLUGIN_TEST` regression.
+- Documented in HELP, ARCHITECTURE, FEATURES, CHANGELOG, and `DOC/M325_PLUGIN_ABI.MD` that native plugins are the VMS substitute for the TypeScript system, not Node parity, and that in-process crashes cannot be sandboxed.
+
 ## M324 — Client/server service architecture
 
 - Extended the HTTP API with a versioned `/v1` surface and `POST /v1/sessions/<id>/command`; the server resumes the named session, executes under its own approval policy, restores the policy, and refuses `SETTINGS`, `DCL`, approval-changing, share, server, and TUI commands.

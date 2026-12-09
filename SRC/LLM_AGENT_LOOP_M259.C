@@ -8,9 +8,37 @@
 #include "LLM_USAGE.H"
 #include "ANSI_TERM.H"
 #include "LLM_TOOL_REGISTRY.H"
+#include "PLUGIN_MANAGER.H"
+#include "PLUGIN_ABI.H"
 #include "M289_NATIVE_BUILD.H"
 
 static unsigned long m289_loop_build_status = 0UL;
+
+static char *m325_plugin_transform(const char *event, const char *text)
+{
+    char *copy;
+    size_t length;
+    size_t capacity;
+
+    if (event == NULL || text == NULL) {
+        return NULL;
+    }
+
+    length = strlen(text);
+    if (length > 262144U) {
+        return NULL;
+    }
+
+    capacity = length + 4097U;
+    copy = (char *)malloc(capacity);
+    if (copy == NULL) {
+        return NULL;
+    }
+
+    (void)strcpy(copy, text);
+    (void)plugin_emit_event(event, copy, capacity);
+    return copy;
+}
 
 static void m273_note_turn(unsigned int turn, unsigned int limit)
 {
@@ -198,20 +226,31 @@ static int m259_agent_request(const char *model,
                               int allow_write)
 {
     int result;
+    char *plugin_instructions;
+    const char *effective_instructions;
 
     ansi_term_status_clear();
 
+    plugin_instructions = m325_plugin_transform(
+        OVMS_PLUGIN_EVENT_PRE_REQUEST, instructions);
+    effective_instructions = plugin_instructions != NULL ?
+        plugin_instructions : instructions;
+
     if (m259_agent_image[0] != '\0' &&
         previous_id == NULL && call_id == NULL && tool_output == NULL) {
-        result = write_agent_image_req(model, instructions, user_prompt,
-                                       m259_agent_image, allow_write);
+        result = write_agent_image_req(
+            model, effective_instructions, user_prompt,
+            m259_agent_image, allow_write);
         llm_agent_image_clear();
+        free(plugin_instructions);
         return result;
     }
 
-    return write_agent_request_mode(model, instructions, user_prompt,
-                                    previous_id, call_id, tool_output,
-                                    allow_write);
+    result = write_agent_request_mode(
+        model, effective_instructions, user_prompt,
+        previous_id, call_id, tool_output, allow_write);
+    free(plugin_instructions);
+    return result;
 }
 
 int llm_test_agent_image_req(const char *model,
@@ -562,6 +601,17 @@ void llm_agent_mode(agent_state *state,
                 arguments,
                 cache
             );
+
+            if (raw_output != NULL) {
+                char *transformed;
+
+                transformed = m325_plugin_transform(
+                    OVMS_PLUGIN_EVENT_TOOL_RESULT, raw_output);
+                if (transformed != NULL) {
+                    free(raw_output);
+                    raw_output = transformed;
+                }
+            }
 
             tool_output = llm_result_make(
                 name,
