@@ -87,6 +87,18 @@ def remote_spec(rel):
 with open(changed_path) as handle:
     changed = [line.strip() for line in handle if line.strip()]
 
+remote_dirs = set()
+for rel in changed:
+    if rel.startswith(".github/"):
+        continue
+    parts = rel.split("/")[:-1]
+    if parts:
+        remote_dirs.add("%s.%s]" % (remote_root,
+                                    ".".join(d.upper() for d in parts)))
+
+for directory in sorted(remote_dirs):
+    vms_ssh.run(cred, f"CREATE/DIRECTORY {directory}", timeout=120)
+
 for rel in changed:
     if rel.startswith(".github/"):
         continue
