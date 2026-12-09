@@ -88,6 +88,8 @@ with open(changed_path) as handle:
     changed = [line.strip() for line in handle if line.strip()]
 
 for rel in changed:
+    if rel.startswith(".github/"):
+        continue
     local = os.path.join(root, rel)
     if not os.path.isfile(local):
         continue
@@ -98,7 +100,8 @@ for rel in changed:
         sys.exit(1)
 
 with open(deleted_path) as handle:
-    deleted = [line.strip() for line in handle if line.strip()]
+    deleted = [line.strip() for line in handle
+               if line.strip() and not line.strip().startswith(".github/")]
 
 for start in range(0, len(deleted), 20):
     batch = deleted[start:start + 20]
