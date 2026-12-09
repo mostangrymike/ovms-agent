@@ -6,6 +6,10 @@ The changelog is maintained from M278 forward. Earlier history remains available
 
 ## Unreleased
 
+## 1.1.0 — 2026-12-09
+
+Tags: `v1.1.0`
+
 ## M326 — MCP management and authentication parity
 
 - Added managed MCP server store (`SYS$LOGIN:OVMS_AGENT_MCP.DAT`, project file shadows it, legacy `OVMS_AGENT_MCP_SERVERS` still honored) with `AGENT/MCP/ADD` and `AGENT/MCP/REMOVE` that rewrite the file preserving unrelated lines.

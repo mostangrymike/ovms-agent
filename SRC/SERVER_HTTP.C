@@ -437,7 +437,7 @@ static int server_dispatch(const char *request,
             response, response_size, 200, "OK",
             "application/json",
             "{\"status\":\"ok\",\"product\":\"OVMS Agent\","
-            "\"version\":\"1.0.0\",\"api\":\"v1\"}\n", 0);
+            "\"version\":\"1.1.0\",\"api\":\"v1\"}\n", 0);
     }
 
     if (strcmp(route, "/sessions") == 0 ||

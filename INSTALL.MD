@@ -27,7 +27,7 @@ $ SET PROCESS/PRIVILEGE=SHARE
 
 ## Obtain the source
 
-For a public checkout, clone the repository with the Git installation available on OpenVMS and set default to the checkout. For a stable public release, use the corresponding semantic tag such as `v1.0.0`.
+For a public checkout, clone the repository with the Git installation available on OpenVMS and set default to the checkout. For a stable public release, use the corresponding semantic tag such as `v1.1.0`.
 
 When updating an existing accepted checkout, do not assume Unix-style reset/checkout semantics will safely reconstruct RMS-visible files. Follow `DOC/OPENVMS_GIT_QUIRKS.MD` and `CONTRIBUTING.MD`.
 
@@ -39,10 +39,10 @@ From the repository root:
 $ @BUILD
 ```
 
-A successful 1.0.0 build ends with:
+A successful 1.1.0 build ends with:
 
 ```text
-Building OVMS Agent Version 1.0.0...
+Building OVMS Agent Version 1.1.0...
 All regression tests passed.
 Build completed successfully.
 Run with: $ @OVMS_AGENT
@@ -64,7 +64,7 @@ For release verification:
 VERSION
 ```
 
-The 1.0.0 release reports `OVMS Agent 1.0.0`.
+The 1.1.0 release reports `OVMS Agent 1.1.0`.
 
 ## Configure an AI provider
 

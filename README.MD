@@ -6,7 +6,7 @@ New to the project? Start with [`GETTING_STARTED.MD`](GETTING_STARTED.MD) after 
 
 ## Release and acceptance status
 
-- **Current public release:** `1.0.0`
+- **Current public release:** `1.1.0`
 - **Canonical native acceptance host:** OpenVMS V9.2-3 x86-64
 - **Primary build procedure:** `BUILD.COM`
 - **Native command reference:** `OVMS_AGENT.HLP`
@@ -83,10 +83,10 @@ From the project root:
 $ @BUILD
 ```
 
-A successful 1.0.0 product build ends with:
+A successful 1.1.0 product build ends with:
 
 ```text
-Building OVMS Agent Version 1.0.0...
+Building OVMS Agent Version 1.1.0...
 All regression tests passed.
 Build completed successfully.
 Run with: $ @OVMS_AGENT

@@ -4,7 +4,7 @@ OVMS Agent can read source trees, call external AI services, write project files
 
 ## Supported line and environment
 
-The current public release line is `1.0.x`. The current canonical native acceptance host is **OpenVMS V9.2-3 x86-64**. Historical VAX/DEC C compatibility remains relevant to source/linker correctness, but it is not the current security-support host description.
+The current public release line is `1.1.x`. The current canonical native acceptance host is **OpenVMS V9.2-3 x86-64**. Historical VAX/DEC C compatibility remains relevant to source/linker correctness, but it is not the current security-support host description.
 
 ## Security-sensitive data
 

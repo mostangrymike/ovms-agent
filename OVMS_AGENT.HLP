@@ -96,7 +96,7 @@
    SETTINGS SHOW
    SETTINGS GET name
    SETTINGS SET name value
-   SETTINGS TOGGLE guarded_writes|dcl_execution|streaming
+   SETTINGS TOGGLE guarded_writes|dcl_execution|streaming|tui_enabled|plugins_enabled|lsp_enabled|formatter_enabled
    SETTINGS RESET
    SETTINGS RELOAD
    SETTINGS DIAGNOSTICS
@@ -134,6 +134,17 @@
    9  auto_turns
   10  auto_writes
   11  streaming
+  12  tui_enabled
+  13  plugins_enabled
+  14  lsp_enabled
+  15  lsp_timeout
+  16  formatter_enabled
+  17  formatter_timeout
+  18  formatter_command
+  19  server_port
+  20  server_token (prompted without echo; shown only as [set])
+  21  share_endpoint
+  22  share_token (prompted without echo; shown only as [set])
 
  Interactive menu commands:
    R or RELOAD    Reload saved settings.

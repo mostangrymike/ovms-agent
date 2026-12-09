@@ -16,10 +16,10 @@ From the repository root:
 $ @BUILD
 ```
 
-A successful 1.0.0 build ends with:
+A successful 1.1.0 build ends with:
 
 ```text
-Building OVMS Agent Version 1.0.0...
+Building OVMS Agent Version 1.1.0...
 All regression tests passed.
 Build completed successfully.
 Run with: $ @OVMS_AGENT
@@ -91,6 +91,26 @@ For DEC C/VAX-facing compatibility:
 - never rely on compiler/linker name truncation.
 
 The canonical x86-64 build does not remove these compatibility requirements.
+
+## Automated native acceptance
+
+`scripts/native_acceptance.sh [base-ref] [logfile]` runs the canonical gate
+end to end from a development host: it deploys files changed versus the base
+ref (default `origin/main`) to the VAXA tree, makes a temporary local commit
+there (the M234 Git test needs a status smaller than its 8 KiB buffer),
+defines the correct `GIT$ROOT` for the session, runs `@BUILD` in an
+interactive pty session, verifies `All regression tests passed.`,
+`Build completed successfully.`, and `BUILD_STATUS=%X00000001`, then resets
+the temporary commit and removes its wrapper procedures.
+
+Prerequisites: a sibling `vms-tooling` checkout (or `$VMS_TOOLING`) with
+credentials for the acceptance host. The script is a convenience wrapper;
+the manual workflow below remains the fallback and the authority on steps.
+
+Host-side checks that do not need VAXA live in `scripts/host_checks.py`
+(runnable in CI via `.github/workflows/host-checks.yml`): C89 syntax for
+build entry translation units and documentation link/fence sanity. Files
+that need VMS-only headers are skipped there; the native build decides.
 
 ## Regression expectations
 

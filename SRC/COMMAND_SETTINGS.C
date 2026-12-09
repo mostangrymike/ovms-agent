@@ -7,6 +7,7 @@
 #include "LLM.H"
 #include "llm_config.h"
 #include "SETTINGS.H"
+#include "SECRET_INPUT.H"
 
 #define SET_INPUT_MAX 1024U
 #define SET_TOKEN_MIN 64L
@@ -15,6 +16,10 @@
 #define SET_AUTO_TURNS_MAX 32L
 #define SET_AUTO_WRITES_MIN 1L
 #define SET_AUTO_WRITES_MAX 8L
+#define SET_TIMEOUT_MIN 1L
+#define SET_TIMEOUT_MAX 300L
+#define SET_SERVER_PORT_MIN 1L
+#define SET_SERVER_PORT_MAX 65535L
 
 #define SET_KIND_UNKNOWN 0
 #define SET_KIND_WRITES 1
@@ -28,6 +33,17 @@
 #define SET_KIND_AUTO_TURNS 9
 #define SET_KIND_AUTO_WRITES 10
 #define SET_KIND_STREAMING 11
+#define SET_KIND_TUI 12
+#define SET_KIND_PLUGINS 13
+#define SET_KIND_LSP 14
+#define SET_KIND_LSP_TIMEOUT 15
+#define SET_KIND_FORMATTER 16
+#define SET_KIND_FORMATTER_TIMEOUT 17
+#define SET_KIND_FORMATTER_COMMAND 18
+#define SET_KIND_SERVER_PORT 19
+#define SET_KIND_SERVER_TOKEN 20
+#define SET_KIND_SHARE_ENDPOINT 21
+#define SET_KIND_SHARE_TOKEN 22
 
 static int set_equal_ci(const char *left, const char *right)
 {
@@ -132,6 +148,43 @@ static int set_kind(const char *name)
         set_equal_ci(name, "stream")) {
         return SET_KIND_STREAMING;
     }
+    if (set_equal_ci(name, "tui_enabled") ||
+        set_equal_ci(name, "tui")) {
+        return SET_KIND_TUI;
+    }
+    if (set_equal_ci(name, "plugins_enabled") ||
+        set_equal_ci(name, "plugins")) {
+        return SET_KIND_PLUGINS;
+    }
+    if (set_equal_ci(name, "lsp_enabled") ||
+        set_equal_ci(name, "lsp")) {
+        return SET_KIND_LSP;
+    }
+    if (set_equal_ci(name, "lsp_timeout")) {
+        return SET_KIND_LSP_TIMEOUT;
+    }
+    if (set_equal_ci(name, "formatter_enabled") ||
+        set_equal_ci(name, "formatter")) {
+        return SET_KIND_FORMATTER;
+    }
+    if (set_equal_ci(name, "formatter_timeout")) {
+        return SET_KIND_FORMATTER_TIMEOUT;
+    }
+    if (set_equal_ci(name, "formatter_command")) {
+        return SET_KIND_FORMATTER_COMMAND;
+    }
+    if (set_equal_ci(name, "server_port")) {
+        return SET_KIND_SERVER_PORT;
+    }
+    if (set_equal_ci(name, "server_token")) {
+        return SET_KIND_SERVER_TOKEN;
+    }
+    if (set_equal_ci(name, "share_endpoint")) {
+        return SET_KIND_SHARE_ENDPOINT;
+    }
+    if (set_equal_ci(name, "share_token")) {
+        return SET_KIND_SHARE_TOKEN;
+    }
     return SET_KIND_UNKNOWN;
 }
 
@@ -149,6 +202,17 @@ static const char *set_kind_name(int kind)
     case SET_KIND_AUTO_TURNS: return "auto_turns";
     case SET_KIND_AUTO_WRITES: return "auto_writes";
     case SET_KIND_STREAMING: return "streaming";
+    case SET_KIND_TUI: return "tui_enabled";
+    case SET_KIND_PLUGINS: return "plugins_enabled";
+    case SET_KIND_LSP: return "lsp_enabled";
+    case SET_KIND_LSP_TIMEOUT: return "lsp_timeout";
+    case SET_KIND_FORMATTER: return "formatter_enabled";
+    case SET_KIND_FORMATTER_TIMEOUT: return "formatter_timeout";
+    case SET_KIND_FORMATTER_COMMAND: return "formatter_command";
+    case SET_KIND_SERVER_PORT: return "server_port";
+    case SET_KIND_SERVER_TOKEN: return "server_token";
+    case SET_KIND_SHARE_ENDPOINT: return "share_endpoint";
+    case SET_KIND_SHARE_TOKEN: return "share_token";
     default: return "unknown";
     }
 }
@@ -213,8 +277,17 @@ static void set_show_menu(const agent_state *state)
     long auto_turns;
     long auto_writes;
     int streaming;
+    int tui_enabled;
+    int plugins_enabled;
+    int lsp_enabled;
+    int formatter_enabled;
+    long lsp_timeout;
+    long formatter_timeout;
+    long server_port;
     const char *allow;
     const char *deny;
+    const char *formatter_command;
+    const char *share_endpoint;
 
     tokens = settings_effective_long(
         "max_output_tokens",
@@ -235,6 +308,23 @@ static void set_show_menu(const agent_state *state)
         SET_AUTO_WRITES_MIN,
         SET_AUTO_WRITES_MAX);
     streaming = settings_effective_bool("streaming", NULL, 0);
+    tui_enabled = settings_effective_bool("tui_enabled", NULL, 0);
+    plugins_enabled = settings_effective_bool("plugins_enabled", NULL, 0);
+    lsp_enabled = settings_effective_bool("lsp_enabled", NULL, 0);
+    formatter_enabled =
+        settings_effective_bool("formatter_enabled", NULL, 0);
+    lsp_timeout = settings_effective_long(
+        "lsp_timeout", NULL, 10L, SET_TIMEOUT_MIN, SET_TIMEOUT_MAX);
+    formatter_timeout = settings_effective_long(
+        "formatter_timeout", NULL, 10L,
+        SET_TIMEOUT_MIN, SET_TIMEOUT_MAX);
+    server_port = settings_effective_long(
+        "server_port", NULL, 8080L,
+        SET_SERVER_PORT_MIN, SET_SERVER_PORT_MAX);
+    formatter_command = settings_effective_text(
+        "formatter_command", NULL, "");
+    share_endpoint = settings_effective_text(
+        "share_endpoint", NULL, "");
     allow = settings_effective_text(
         "net_allow", "OVMS_AGENT_NET_ALLOW", "");
     deny = settings_effective_text(
@@ -297,6 +387,34 @@ static void set_show_menu(const agent_state *state)
     (void)puts("  ------------");
     (void)printf(" 11. Streaming responses             [%s]\n",
                  streaming ? "ON" : "OFF");
+    (void)printf(" 12. Full-screen TUI                 [%s]\n",
+                 tui_enabled ? "ON" : "OFF");
+    (void)puts("");
+    (void)puts("  Extensions");
+    (void)puts("  ----------");
+    (void)printf(" 13. Native plugins                  [%s]\n",
+                 plugins_enabled ? "ON" : "OFF");
+    (void)printf(" 14. LSP diagnostics                 [%s]\n",
+                 lsp_enabled ? "ON" : "OFF");
+    (void)printf(" 15. LSP timeout (seconds)           %ld\n", lsp_timeout);
+    (void)printf(" 16. Post-write formatter            [%s]\n",
+                 formatter_enabled ? "ON" : "OFF");
+    (void)printf(" 17. Formatter timeout (seconds)     %ld\n",
+                 formatter_timeout);
+    (void)printf(" 18. Formatter command               %s\n",
+                 set_text_display(formatter_command));
+    (void)puts("");
+    (void)puts("  Service");
+    (void)puts("  -------");
+    (void)printf(" 19. HTTP service port               %ld\n", server_port);
+    (void)printf(" 20. HTTP service token              %s\n",
+                 settings_effective_text("server_token", NULL, "")[0] != '\0' ?
+                     "[set]" : "[not set]");
+    (void)printf(" 21. Share endpoint                  %s\n",
+                 set_text_display(share_endpoint));
+    (void)printf(" 22. Share token                     %s\n",
+                 settings_effective_text("share_token", NULL, "")[0] != '\0' ?
+                     "[set]" : "[not set]");
     (void)puts("");
     (void)puts("Enter a setting number to change it.");
     (void)puts("ON/OFF settings toggle immediately.");
@@ -361,6 +479,26 @@ static int set_toggle(agent_state *state, int kind)
         key = "streaming";
         logical = NULL;
         label = "Streaming responses";
+        current = settings_effective_bool(key, NULL, 0);
+    } else if (kind == SET_KIND_TUI) {
+        key = "tui_enabled";
+        logical = NULL;
+        label = "Full-screen TUI";
+        current = settings_effective_bool(key, NULL, 0);
+    } else if (kind == SET_KIND_PLUGINS) {
+        key = "plugins_enabled";
+        logical = NULL;
+        label = "Native plugins";
+        current = settings_effective_bool(key, NULL, 0);
+    } else if (kind == SET_KIND_LSP) {
+        key = "lsp_enabled";
+        logical = NULL;
+        label = "LSP diagnostics";
+        current = settings_effective_bool(key, NULL, 0);
+    } else if (kind == SET_KIND_FORMATTER) {
+        key = "formatter_enabled";
+        logical = NULL;
+        label = "Post-write formatter";
         current = settings_effective_bool(key, NULL, 0);
     } else {
         return 0;
@@ -597,6 +735,34 @@ static int set_prompt_text(const char *key,
     return 1;
 }
 
+static int set_prompt_secret(const char *key, const char *label)
+{
+    char input[1024];
+    const char *current;
+
+    current = settings_effective_text(key, NULL, "");
+    (void)printf("Current value: %s\n",
+                 current != NULL && *current != '\0' ? "[set]" : "[not set]");
+    (void)puts("Enter a new value without echo, RETURN to keep it, "
+               "or NONE to clear it.");
+    if (!secret_read(label, input, sizeof(input))) {
+        return 0;
+    }
+
+    if (set_equal_ci(input, "NONE")) {
+        input[0] = '\0';
+    }
+
+    if (!settings_set(key, input)) {
+        (void)puts("Unable to save setting.");
+        return 0;
+    }
+
+    (void)printf("Setting saved: %s\n",
+                 input[0] != '\0' ? "[set]" : "[not set]");
+    return 1;
+}
+
 static void set_apply_defaults(agent_state *state)
 {
     char answer[32];
@@ -722,8 +888,57 @@ static void set_interactive(agent_state *state)
         case 11:
             (void)set_toggle(state, SET_KIND_STREAMING);
             break;
+        case 12:
+            (void)set_toggle(state, SET_KIND_TUI);
+            break;
+        case 13:
+            (void)set_toggle(state, SET_KIND_PLUGINS);
+            break;
+        case 14:
+            (void)set_toggle(state, SET_KIND_LSP);
+            break;
+        case 15:
+            (void)set_prompt_long(
+                "lsp_timeout", NULL,
+                "LSP timeout (seconds)> ",
+                "LSP timeout",
+                10L, SET_TIMEOUT_MIN, SET_TIMEOUT_MAX);
+            break;
+        case 16:
+            (void)set_toggle(state, SET_KIND_FORMATTER);
+            break;
+        case 17:
+            (void)set_prompt_long(
+                "formatter_timeout", NULL,
+                "Formatter timeout (seconds)> ",
+                "Formatter timeout",
+                10L, SET_TIMEOUT_MIN, SET_TIMEOUT_MAX);
+            break;
+        case 18:
+            (void)set_prompt_text(
+                "formatter_command", NULL,
+                "Formatter command> ");
+            break;
+        case 19:
+            (void)set_prompt_long(
+                "server_port", NULL,
+                "HTTP service port> ",
+                "HTTP service port",
+                8080L, SET_SERVER_PORT_MIN, SET_SERVER_PORT_MAX);
+            break;
+        case 20:
+            (void)set_prompt_secret("server_token", "Server token: ");
+            break;
+        case 21:
+            (void)set_prompt_text(
+                "share_endpoint", NULL,
+                "Share endpoint> ");
+            break;
+        case 22:
+            (void)set_prompt_secret("share_token", "Share token: ");
+            break;
         default:
-            (void)puts("Setting number must be 1 through 11.");
+            (void)puts("Setting number must be 1 through 22.");
             break;
         }
     }
@@ -800,6 +1015,74 @@ static void set_show_one(const agent_state *state, int kind)
         source = settings_value_source("streaming", NULL);
         (void)printf("streaming=%s source=%s\n",
             settings_effective_bool("streaming", NULL, 0) ? "ON" : "OFF",
+            source);
+        break;
+    case SET_KIND_TUI:
+        source = settings_value_source("tui_enabled", NULL);
+        (void)printf("tui_enabled=%s source=%s\n",
+            settings_effective_bool("tui_enabled", NULL, 0) ? "ON" : "OFF",
+            source);
+        break;
+    case SET_KIND_PLUGINS:
+        source = settings_value_source("plugins_enabled", NULL);
+        (void)printf("plugins_enabled=%s source=%s\n",
+            settings_effective_bool("plugins_enabled", NULL, 0) ? "ON" : "OFF",
+            source);
+        break;
+    case SET_KIND_LSP:
+        source = settings_value_source("lsp_enabled", NULL);
+        (void)printf("lsp_enabled=%s source=%s\n",
+            settings_effective_bool("lsp_enabled", NULL, 0) ? "ON" : "OFF",
+            source);
+        break;
+    case SET_KIND_LSP_TIMEOUT:
+        number = settings_effective_long(
+            "lsp_timeout", NULL, 10L, SET_TIMEOUT_MIN, SET_TIMEOUT_MAX);
+        source = settings_value_source("lsp_timeout", NULL);
+        (void)printf("lsp_timeout=%ld source=%s\n", number, source);
+        break;
+    case SET_KIND_FORMATTER:
+        source = settings_value_source("formatter_enabled", NULL);
+        (void)printf("formatter_enabled=%s source=%s\n",
+            settings_effective_bool("formatter_enabled", NULL, 0) ? "ON" : "OFF",
+            source);
+        break;
+    case SET_KIND_FORMATTER_TIMEOUT:
+        number = settings_effective_long(
+            "formatter_timeout", NULL, 10L,
+            SET_TIMEOUT_MIN, SET_TIMEOUT_MAX);
+        source = settings_value_source("formatter_timeout", NULL);
+        (void)printf("formatter_timeout=%ld source=%s\n", number, source);
+        break;
+    case SET_KIND_FORMATTER_COMMAND:
+        value = settings_effective_text("formatter_command", NULL, "");
+        source = settings_value_source("formatter_command", NULL);
+        (void)printf("formatter_command=%s source=%s\n", value, source);
+        break;
+    case SET_KIND_SERVER_PORT:
+        number = settings_effective_long(
+            "server_port", NULL, 8080L,
+            SET_SERVER_PORT_MIN, SET_SERVER_PORT_MAX);
+        source = settings_value_source("server_port", NULL);
+        (void)printf("server_port=%ld source=%s\n", number, source);
+        break;
+    case SET_KIND_SERVER_TOKEN:
+        source = settings_value_source("server_token", NULL);
+        (void)printf("server_token=%s source=%s\n",
+            settings_effective_text("server_token", NULL, "")[0] != '\0' ?
+                "[set]" : "[not set]",
+            source);
+        break;
+    case SET_KIND_SHARE_ENDPOINT:
+        value = settings_effective_text("share_endpoint", NULL, "");
+        source = settings_value_source("share_endpoint", NULL);
+        (void)printf("share_endpoint=%s source=%s\n", value, source);
+        break;
+    case SET_KIND_SHARE_TOKEN:
+        source = settings_value_source("share_token", NULL);
+        (void)printf("share_token=%s source=%s\n",
+            settings_effective_text("share_token", NULL, "")[0] != '\0' ?
+                "[set]" : "[not set]",
             source);
         break;
     default:
@@ -925,6 +1208,82 @@ static int set_noninteractive(agent_state *state,
         }
         set_warn_override("auto_writes", "OVMS_AGENT_AUTO_WRITES");
         return 1;
+    case SET_KIND_TUI:
+        if (!set_parse_bool(value, &enabled) ||
+            !settings_set_bool("tui_enabled", enabled)) {
+            return 0;
+        }
+        return 1;
+    case SET_KIND_PLUGINS:
+        if (!set_parse_bool(value, &enabled) ||
+            !settings_set_bool("plugins_enabled", enabled)) {
+            return 0;
+        }
+        return 1;
+    case SET_KIND_LSP:
+        if (!set_parse_bool(value, &enabled) ||
+            !settings_set_bool("lsp_enabled", enabled)) {
+            return 0;
+        }
+        return 1;
+    case SET_KIND_LSP_TIMEOUT:
+        if (value == NULL || *value == '\0') {
+            return 0;
+        }
+        end = NULL;
+        number = strtol(value, &end, 10);
+        if (end == value || end == NULL || *end != '\0' ||
+            number < SET_TIMEOUT_MIN || number > SET_TIMEOUT_MAX ||
+            !settings_set_long("lsp_timeout", number)) {
+            return 0;
+        }
+        return 1;
+    case SET_KIND_FORMATTER:
+        if (!set_parse_bool(value, &enabled) ||
+            !settings_set_bool("formatter_enabled", enabled)) {
+            return 0;
+        }
+        return 1;
+    case SET_KIND_FORMATTER_TIMEOUT:
+        if (value == NULL || *value == '\0') {
+            return 0;
+        }
+        end = NULL;
+        number = strtol(value, &end, 10);
+        if (end == value || end == NULL || *end != '\0' ||
+            number < SET_TIMEOUT_MIN || number > SET_TIMEOUT_MAX ||
+            !settings_set_long("formatter_timeout", number)) {
+            return 0;
+        }
+        return 1;
+    case SET_KIND_FORMATTER_COMMAND:
+    case SET_KIND_SHARE_ENDPOINT:
+        if (value == NULL) {
+            return 0;
+        }
+        if (set_equal_ci(value, "NONE")) {
+            value = "";
+        }
+        return settings_set(
+            kind == SET_KIND_FORMATTER_COMMAND ?
+                "formatter_command" : "share_endpoint",
+            value);
+    case SET_KIND_SERVER_PORT:
+        if (value == NULL || *value == '\0') {
+            return 0;
+        }
+        end = NULL;
+        number = strtol(value, &end, 10);
+        if (end == value || end == NULL || *end != '\0' ||
+            number < SET_SERVER_PORT_MIN || number > SET_SERVER_PORT_MAX ||
+            !settings_set_long("server_port", number)) {
+            return 0;
+        }
+        return 1;
+    case SET_KIND_SERVER_TOKEN:
+    case SET_KIND_SHARE_TOKEN:
+        /* Secrets are never accepted on a command line; use the menu. */
+        return 0;
     default:
         return 0;
     }
@@ -990,9 +1349,13 @@ static void command_settings(agent_state *state,
         if (name == NULL || extra != NULL ||
             (kind != SET_KIND_WRITES &&
              kind != SET_KIND_DCL &&
-             kind != SET_KIND_STREAMING)) {
+             kind != SET_KIND_STREAMING &&
+             kind != SET_KIND_TUI &&
+             kind != SET_KIND_PLUGINS &&
+             kind != SET_KIND_LSP &&
+             kind != SET_KIND_FORMATTER)) {
             (void)puts(
-                "Usage: SETTINGS TOGGLE guarded_writes|dcl_execution|streaming"
+                "Usage: SETTINGS TOGGLE guarded_writes|dcl_execution|streaming|tui_enabled|plugins_enabled|lsp_enabled|formatter_enabled"
             );
             return;
         }
