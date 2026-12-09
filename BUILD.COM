@@ -2244,6 +2244,34 @@ $     GOTO FINISH
 $ ENDIF
 $
 $!-----------------------------------------------------------
+$! M324 service API regression.
+$!-----------------------------------------------------------
+$ CC/OBJECT=[.BUILD]M324_SERVICE_TEST.OBJ -
+/STANDARD=RELAXED_ANSI89 -
+/PREFIX_LIBRARY_ENTRIES=ALL_ENTRIES -
+/INCLUDE_DIRECTORY=([.SRC]) -
+[.SRC]M324_SERVICE_TEST.C
+$ IF .NOT. $STATUS THEN GOTO COMPILE_ERROR
+$
+$ LINK/EXECUTABLE=[.BUILD]M324_SERVICE_TEST.EXE -
+[.BUILD]M324_SERVICE_TEST.OBJ, -
+[.BUILD]SERVER_HTTP.OBJ
+$ IF .NOT. $STATUS
+$ THEN
+$     FINAL_STATUS = $STATUS
+$     WRITE SYS$OUTPUT "Link failed for M324_SERVICE_TEST.EXE."
+$     GOTO FINISH
+$ ENDIF
+$
+$ RUN [.BUILD]M324_SERVICE_TEST
+$ IF .NOT. $STATUS
+$ THEN
+$     FINAL_STATUS = $STATUS
+$     WRITE SYS$OUTPUT "Regression test M324_SERVICE_TEST.EXE failed."
+$     GOTO FINISH
+$ ENDIF
+$
+$!-----------------------------------------------------------
 $! Publish the verified executable used by @OVMS_AGENT.
 $! Do this only after every regression has passed.
 $!-----------------------------------------------------------

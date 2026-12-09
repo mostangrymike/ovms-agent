@@ -45,6 +45,8 @@ void command_agent_format(agent_state *state,
                           const char *arguments);
 void command_server_start(agent_state *state,
                           const char *arguments);
+void command_server_attach(agent_state *state,
+                           const char *arguments);
 void command_agent_share(agent_state *state,
                          const char *arguments);
 
@@ -452,6 +454,7 @@ static const command_entry agent_commands[] = {
     { "AGENT/LSP/DIAGNOSTICS", "Collect configured LSP diagnostics for one file: AGENT/LSP/DIAGNOSTICS path", command_agent_lsp_diag },
     { "AGENT/FORMAT", "Run the configured formatter on one file: AGENT/FORMAT path", command_agent_format },
     { "SERVER/START", "Start the read-only HTTP API on localhost: SERVER/START [port]", command_server_start },
+    { "SERVER/ATTACH", "Attach a CLI client to one server session: SERVER/ATTACH id", command_server_attach },
     { "AGENT/SESSION/SHARE", "Upload one redacted session export: AGENT/SESSION/SHARE id", command_agent_share },
     { "AGENT/PROJECT/MAP", "Show bounded repository map", command_agent_project_map },
     { "AGENT/PROJECT/FILES", "Show bounded repository file inventory", command_agent_project_files },
@@ -998,6 +1001,54 @@ static int command_server_list(char *output, size_t output_size)
     return llm_session_list_text(output, output_size);
 }
 
+static agent_state *command_server_state;
+static char command_server_policy[16];
+
+static int command_server_execute(const char *id,
+                                  const char *command,
+                                  char *output,
+                                  size_t output_size)
+{
+    char saved[9];
+    char line[8192];
+    int had_saved;
+
+    if (id == NULL || command == NULL ||
+        output == NULL || output_size == 0U ||
+        command_server_state == NULL) {
+        return 0;
+    }
+
+    if (!server_command_allowed(command)) {
+        (void)snprintf(output, output_size,
+                       "Command refused by the service policy.\n");
+        return 0;
+    }
+
+    had_saved = llm_session_current_id(saved);
+
+    if (!llm_session_resume(id)) {
+        (void)snprintf(output, output_size,
+                       "Unable to resume session %s.\n", id);
+        return 0;
+    }
+
+    (void)snprintf(line, sizeof(line), "%s", command);
+    command_execute(command_server_state, line);
+
+    if (strcmp(settings_approval_name(), command_server_policy) != 0) {
+        (void)settings_approval_apply(command_server_policy);
+    }
+
+    if (had_saved) {
+        (void)llm_session_resume(saved);
+    }
+
+    (void)snprintf(output, output_size,
+                   "Command accepted for session %s.\n", id);
+    return 1;
+}
+
 static int command_server_show(const char *id,
                                char *output,
                                size_t output_size)
@@ -1044,9 +1095,92 @@ void command_server_start(agent_state *state, const char *arguments)
     source.list_sessions = command_server_list;
     source.show_session = command_server_show;
     source.session_transcript = command_server_hist;
+    source.execute_command = command_server_execute;
+
+    command_server_state = state;
+    (void)snprintf(command_server_policy,
+                   sizeof(command_server_policy), "%s",
+                   settings_approval_name());
 
     if (!server_http_run((unsigned short)port, token, &source, 0)) {
         (void)puts("Unable to start the read-only HTTP API.");
+    }
+
+    command_server_state = NULL;
+    command_server_policy[0] = '\0';
+}
+
+void command_server_attach(agent_state *state, const char *arguments)
+{
+    char id[32];
+    char path[128];
+    char line[8192];
+    char response[65536];
+    const char *token;
+    long port;
+    size_t length;
+
+    (void)state;
+
+    if (arguments == NULL ||
+        sscanf(arguments, "%31s", id) != 1) {
+        (void)puts("Usage: SERVER/ATTACH id");
+        return;
+    }
+
+    token = settings_effective_text("server_token", NULL, "");
+    if (token == NULL || *token == '\0') {
+        (void)puts("server_token is not configured.");
+        return;
+    }
+
+    port = settings_effective_long(
+        "server_port", NULL, 8080L, 1L, 65535L);
+    (void)snprintf(path, sizeof(path),
+                   "/v1/sessions/%s/command", id);
+
+    for (;;) {
+        char *start;
+
+        (void)fputs("server> ", stdout);
+        (void)fflush(stdout);
+
+        if (fgets(line, sizeof(line), stdin) == NULL) {
+            break;
+        }
+
+        length = strlen(line);
+        while (length > 0U &&
+               (line[length - 1U] == '\n' ||
+                line[length - 1U] == '\r')) {
+            line[--length] = '\0';
+        }
+
+        start = line;
+        while (*start == ' ' || *start == '\t') {
+            ++start;
+        }
+        if (*start == '\0') {
+            continue;
+        }
+        if (strcmp(start, "/exit") == 0 ||
+            strcmp(start, "/quit") == 0) {
+            break;
+        }
+
+        response[0] = '\0';
+        if (!server_client_request(
+                (unsigned short)port, token, path, start,
+                response, sizeof(response))) {
+            (void)puts("Server request failed.");
+            continue;
+        }
+
+        (void)fputs(response, stdout);
+        if (response[0] != '\0' &&
+            response[strlen(response) - 1U] != '\n') {
+            (void)putchar('\n');
+        }
     }
 }
 

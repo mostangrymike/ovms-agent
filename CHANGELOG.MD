@@ -6,6 +6,14 @@ The changelog is maintained from M278 forward. Earlier history remains available
 
 ## Unreleased
 
+## M324 — Client/server service architecture
+
+- Extended the HTTP API with a versioned `/v1` surface and `POST /v1/sessions/<id>/command`; the server resumes the named session, executes under its own approval policy, restores the policy, and refuses `SETTINGS`, `DCL`, approval-changing, share, server, and TUI commands.
+- Added `SERVER/ATTACH <id>` as a CLI client; multiple clients can attach to one session and the server survives client exits.
+- Added `SERVER_START.COM`/`SERVER_RUN.COM` batch supervision with a restart loop and log handling.
+- Added `M324_SERVICE_TEST` covering versioned health, authenticated command execution, policy-escalation refusal, and two sequential clients on one server.
+- Updated HELP, ARCHITECTURE, and FEATURES for the service/client model. The web/desktop client remains outside VMS and consumes the same versioned API.
+
 ## M323 — Full-screen TUI
 
 - Added `SRC/TUI_SCREEN.C/.H`: a host-testable screen model with title, status, transcript, approval, and input panes plus a complete ANSI frame renderer.

@@ -713,6 +713,23 @@ void m303_cmd_set_change_approval(
     m303_change_approval_fn = callback;
 }
 
+static int m303_snapshot_skip(const char *input)
+{
+    const char *start;
+
+    if (input == NULL) {
+        return 0;
+    }
+
+    start = input;
+    while (*start == ' ' || *start == '\t') {
+        ++start;
+    }
+
+    return strncmp(start, "SERVER/START", 12U) == 0 ||
+        strncmp(start, "SERVER/ATTACH", 13U) == 0;
+}
+
 void command_execute(agent_state *state, char *input)
 {
     const char *approval;
@@ -730,7 +747,8 @@ void command_execute(agent_state *state, char *input)
         }
     }
 
-    snapshot_started = agent_snapshot_command_begin(input);
+    snapshot_started = m303_snapshot_skip(input) ?
+        0 : agent_snapshot_command_begin(input);
     m303_command_execute_raw(state, input);
     if (snapshot_started) {
         agent_snapshot_command_end();

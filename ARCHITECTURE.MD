@@ -132,11 +132,13 @@ M320 adds `SRC/LSP_CLIENT.C`. The server registry is `OVMS_AGENT_LSP.DAT` in the
 
 `lsp_enabled`, `lsp_timeout`, `formatter_enabled`, `formatter_command`, and `formatter_timeout` are ordinary settings. After a guarded agent write, the formatter runs first (if enabled) and diagnostics are appended to the tool result as bounded evidence. Both require DCL execution, operate only on project-relative paths, run under a bounded timeout, and a formatter failure never removes the already-written file. `AGENT/LSP/DIAGNOSTICS path` and `AGENT/FORMAT path` expose the same actions manually.
 
-### Session export and read-only HTTP API
+### Session export, HTTP API, and service clients
 
 M322 adds `SRC/SESSION_EXPORT.C` for redacted Markdown, HTML, and plain-text session exports. Credential-looking key/value fields, bearer values, and well-known token prefixes are replaced; the rest of the transcript and tool results stay readable. `AGENT/SESSION/EXPORT <id> <path>` selects Markdown for `.MD`, HTML for `.HTML`/`.HTM`, and redacted text otherwise.
 
-`SRC/SERVER_HTTP.C` provides a GET-only HTTP API over the native OpenVMS TCP/IP socket layer. It binds to `127.0.0.1` only and requires `Authorization: Bearer <server_token>` on every route: `/health`, `/sessions`, `/sessions/<id>`, and `/sessions/<id>/transcript`. The server has no write or command-execution route. `SERVER/START [port]` runs until interrupted. `AGENT/SESSION/SHARE <id>` is the only outbound share path: it requires full approval, a network-policy allow, and configured `share_endpoint`/`share_token`, and it uploads the redacted Markdown export through a protected temporary curl configuration file rather than exposing the token on the command line.
+`SRC/SERVER_HTTP.C` provides the HTTP API over the native OpenVMS TCP/IP socket layer. It binds to `127.0.0.1` only and requires `Authorization: Bearer <server_token>` on every route. M322 added session read routes; M324 adds the versioned `/v1` service surface and `POST /v1/sessions/<id>/command`. The server resumes the target session, executes the command under its own approval policy, restores the policy afterwards, and refuses `SETTINGS`, `DCL`, approval-changing, share, server, and TUI commands. A client therefore cannot raise policy or run arbitrary DCL through the service. `SERVER/ATTACH <id>` is the CLI client; multiple clients can attach while the server process survives client exits. `SERVER_START.COM`/`SERVER_RUN.COM` provide batch supervision with a restart loop and log handling.
+
+`AGENT/SESSION/SHARE <id>` is the only outbound share path: it requires full approval, a network-policy allow, and configured `share_endpoint`/`share_token`, and it uploads the redacted Markdown export through a protected temporary curl configuration file rather than exposing the token on the command line.
 
 ## Settings and profile persistence
 

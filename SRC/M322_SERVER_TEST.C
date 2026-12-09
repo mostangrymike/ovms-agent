@@ -103,6 +103,7 @@ static int m322_http_tests(void)
     source.list_sessions = m322_list;
     source.show_session = m322_show;
     source.session_transcript = m322_transcript;
+    source.execute_command = 0;
 
     if (!m322_expect(server_http_listen(0, &listener, &port),
                      "listen")) {

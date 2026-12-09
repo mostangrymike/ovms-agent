@@ -20,7 +20,13 @@ typedef struct server_http_source {
     int (*session_transcript)(const char *id,
                               char *output,
                               size_t output_size);
+    int (*execute_command)(const char *id,
+                           const char *command,
+                           char *output,
+                           size_t output_size);
 } server_http_source;
+
+int server_command_allowed(const char *command);
 
 int server_http_listen(unsigned short port,
                        int *listener_out,
@@ -36,5 +42,12 @@ int server_http_run(unsigned short port,
                     const char *token,
                     const server_http_source *source,
                     int once);
+
+int server_client_request(unsigned short port,
+                          const char *token,
+                          const char *path,
+                          const char *body,
+                          char *response,
+                          size_t response_size);
 
 #endif /* OVMS_AGENT_SERVER_HTTP_H */

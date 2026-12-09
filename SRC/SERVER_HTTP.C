@@ -260,6 +260,87 @@ static int server_session_id_ok(const char *id)
     return length == 8U;
 }
 
+static void server_json_escape(const char *input,
+                               char *output,
+                               size_t output_size)
+{
+    size_t used;
+
+    used = 0U;
+    while (input != NULL && *input != '\0' && used + 8U < output_size) {
+        unsigned char ch;
+
+        ch = (unsigned char)*input++;
+        switch (ch) {
+        case '"':
+        case '\\':
+            output[used++] = '\\';
+            output[used++] = (char)ch;
+            break;
+        case '\n':
+            output[used++] = '\\';
+            output[used++] = 'n';
+            break;
+        case '\r':
+            output[used++] = '\\';
+            output[used++] = 'r';
+            break;
+        case '\t':
+            output[used++] = '\\';
+            output[used++] = 't';
+            break;
+        default:
+            output[used++] = (ch < 32U) ? ' ' : (char)ch;
+            break;
+        }
+    }
+    output[used] = '\0';
+}
+
+int server_command_allowed(const char *command)
+{
+    static const char *denied[] = {
+        "SETTINGS",
+        "AGENT/APPROVAL",
+        "AGENT/SESSION/SHARE",
+        "DCL",
+        "RUN",
+        "SERVER/",
+        "TUI",
+        "EDIT",
+        NULL
+    };
+    const char *start;
+    unsigned int index;
+
+    if (command == NULL) {
+        return 0;
+    }
+
+    start = command;
+    while (*start == ' ' || *start == '\t') {
+        ++start;
+    }
+    if (*start == '\0') {
+        return 0;
+    }
+
+    for (index = 0U; denied[index] != NULL; ++index) {
+        size_t length;
+
+        length = strlen(denied[index]);
+        if (server_equal_ci_n(start, denied[index], length)) {
+            const char *after;
+            after = start + length;
+            if (*after == '\0' || *after == ' ' || *after == '/') {
+                return 0;
+            }
+        }
+    }
+
+    return 1;
+}
+
 static int server_dispatch(const char *request,
                            const char *token,
                            const server_http_source *source,
@@ -270,9 +351,12 @@ static int server_dispatch(const char *request,
     const char *line_end;
     const char *path;
     const char *space;
+    const char *request_body;
     char route[512];
     char body[SERVER_BODY_MAX];
     size_t path_length;
+    int is_get;
+    int is_post;
 
     line_start = request;
     line_end = strchr(request, '\n');
@@ -280,14 +364,22 @@ static int server_dispatch(const char *request,
         line_end = request + strlen(request);
     }
 
-    if (!server_equal_ci_n(line_start, "GET", 3U)) {
+    is_get = (size_t)(line_end - line_start) > 3U &&
+        server_equal_ci_n(line_start, "GET", 3U) &&
+        line_start[3] == ' ';
+    is_post = (size_t)(line_end - line_start) > 4U &&
+        server_equal_ci_n(line_start, "POST", 4U) &&
+        line_start[4] == ' ';
+
+    if (!is_get && !is_post) {
         return server_response(response, response_size,
                                405, "Method Not Allowed",
                                "text/plain",
-                               "Only GET is supported.\n", 0);
+                               "Only GET and the command POST are supported.\n",
+                               0);
     }
 
-    path = line_start + 3;
+    path = line_start + (is_get ? 3 : 4);
     while (*path == ' ') {
         ++path;
     }
@@ -310,6 +402,11 @@ static int server_dispatch(const char *request,
         }
     }
 
+    request_body = strstr(request, "\r\n\r\n");
+    request_body = request_body != NULL ? request_body + 4 :
+        (strstr(request, "\n\n") != NULL ?
+            strstr(request, "\n\n") + 2 : request + strlen(request));
+
     if (!server_authorized(request, token)) {
         return server_response(response, response_size,
                                401, "Unauthorized",
@@ -317,15 +414,30 @@ static int server_dispatch(const char *request,
                                "Missing or invalid bearer token.\n", 1);
     }
 
-    if (strcmp(route, "/health") == 0) {
+    if (is_post) {
+        const char *command_suffix;
+        command_suffix = strstr(route, "/command");
+        if (command_suffix == NULL ||
+            command_suffix[8] != '\0') {
+            return server_response(response, response_size,
+                                   405, "Method Not Allowed",
+                                   "text/plain",
+                                   "POST is allowed only for the command route.\n",
+                                   0);
+        }
+    }
+
+    if (strcmp(route, "/health") == 0 ||
+        strcmp(route, "/v1/health") == 0) {
         return server_response(
             response, response_size, 200, "OK",
             "application/json",
             "{\"status\":\"ok\",\"product\":\"OVMS Agent\","
-            "\"version\":\"1.0.0\"}\n", 0);
+            "\"version\":\"1.0.0\",\"api\":\"v1\"}\n", 0);
     }
 
-    if (strcmp(route, "/sessions") == 0) {
+    if (strcmp(route, "/sessions") == 0 ||
+        strcmp(route, "/v1/sessions") == 0) {
         body[0] = '\0';
         if (source == NULL || source->list_sessions == NULL ||
             !source->list_sessions(body, sizeof(body))) {
@@ -338,11 +450,14 @@ static int server_dispatch(const char *request,
                                200, "OK", "text/plain", body, 0);
     }
 
-    if (strncmp(route, "/sessions/", 10U) == 0) {
+    if (strncmp(route, "/sessions/", 10U) == 0 ||
+        strncmp(route, "/v1/sessions/", 13U) == 0) {
         const char *id;
         const char *suffix;
+        size_t base;
 
-        id = route + 10U;
+        base = route[1] == 'v' ? 13U : 10U;
+        id = route + base;
         suffix = strchr(id, '/');
 
         if (suffix != NULL) {
@@ -356,7 +471,7 @@ static int server_dispatch(const char *request,
             (void)memcpy(id_text, id, id_length);
             id_text[id_length] = '\0';
 
-            if (strcmp(suffix, "/transcript") == 0) {
+            if (strcmp(suffix, "/transcript") == 0 && is_get) {
                 body[0] = '\0';
                 if (source == NULL ||
                     source->session_transcript == NULL ||
@@ -369,6 +484,65 @@ static int server_dispatch(const char *request,
                 }
                 return server_response(response, response_size,
                                        200, "OK", "text/plain", body, 0);
+            }
+
+            if (strcmp(suffix, "/command") == 0) {
+                char command[SERVER_BODY_MAX];
+                char escaped[SERVER_BODY_MAX * 2U];
+                char output[SERVER_BODY_MAX];
+                size_t command_length;
+
+                if (!is_post) {
+                    return server_response(
+                        response, response_size,
+                        405, "Method Not Allowed", "text/plain",
+                        "Use POST for the command route.\n", 0);
+                }
+
+                if (!server_session_id_ok(id_text)) {
+                    return server_response(
+                        response, response_size,
+                        400, "Bad Request", "text/plain",
+                        "Session id must be 8 hexadecimal characters.\n", 0);
+                }
+
+                command_length = strlen(request_body);
+                if (command_length >= sizeof(command)) {
+                    command_length = sizeof(command) - 1U;
+                }
+                (void)memcpy(command, request_body, command_length);
+                command[command_length] = '\0';
+
+                while (command_length > 0U &&
+                       (command[command_length - 1U] == '\r' ||
+                        command[command_length - 1U] == '\n')) {
+                    command[--command_length] = '\0';
+                }
+
+                if (!server_command_allowed(command)) {
+                    return server_response(
+                        response, response_size,
+                        403, "Forbidden", "text/plain",
+                        "Command is not permitted over the service API.\n",
+                        0);
+                }
+
+                output[0] = '\0';
+                if (source == NULL || source->execute_command == NULL ||
+                    !source->execute_command(
+                        id_text, command, output, sizeof(output))) {
+                    (void)strcpy(output, "Command execution failed.\n");
+                }
+
+                server_json_escape(output, escaped, sizeof(escaped));
+                (void)snprintf(
+                    body, sizeof(body),
+                    "{\"session\":\"%s\",\"command\":\"%s\","
+                    "\"output\":\"%s\"}\n",
+                    id_text, command, escaped);
+                return server_response(response, response_size,
+                                       200, "OK", "application/json",
+                                       body, 0);
             }
 
             (void)strcpy(body, "Unknown session route.\n");
@@ -400,6 +574,20 @@ static int server_dispatch(const char *request,
                            "Unknown route.\n", 0);
 }
 
+static size_t server_content_length(const char *request,
+                                    size_t header_end)
+{
+    char value[32];
+
+    (void)header_end;
+    if (!server_header_value(request, "content-length",
+                             value, sizeof(value))) {
+        return 0U;
+    }
+
+    return (size_t)strtoul(value, NULL, 10);
+}
+
 int server_http_handle_once(int listener,
                             const char *token,
                             const server_http_source *source,
@@ -423,6 +611,8 @@ int server_http_handle_once(int listener,
 
     while (!complete && used + 1U < sizeof(request)) {
         int got;
+        const char *header_marker;
+        size_t header_end;
 
         got = recv(connection, request + used,
                    (int)(sizeof(request) - used - 1U), 0);
@@ -432,9 +622,26 @@ int server_http_handle_once(int listener,
         used += (size_t)got;
         request[used] = '\0';
 
-        if (strstr(request, "\r\n\r\n") != NULL ||
-            strstr(request, "\n\n") != NULL) {
-            complete = 1;
+        header_marker = strstr(request, "\r\n\r\n");
+        header_end = header_marker != NULL ?
+            (size_t)(header_marker - request) + 4U : 0U;
+        if (header_marker == NULL) {
+            header_marker = strstr(request, "\n\n");
+            header_end = header_marker != NULL ?
+                (size_t)(header_marker - request) + 2U : 0U;
+        }
+
+        if (header_end > 0U) {
+            if (server_equal_ci_n(request, "POST", 4U)) {
+                size_t total;
+                total = header_end + server_content_length(
+                    request, header_end);
+                if (used >= total) {
+                    complete = 1;
+                }
+            } else {
+                complete = 1;
+            }
         }
     }
 
@@ -451,6 +658,77 @@ int server_http_handle_once(int listener,
 
     (void)close(connection);
     return handled;
+}
+
+int server_client_request(unsigned short port,
+                          const char *token,
+                          const char *path,
+                          const char *body,
+                          char *response,
+                          size_t response_size)
+{
+    int client;
+    struct sockaddr_in address;
+    char request[SERVER_HTTP_MAX_REQUEST];
+    size_t used;
+    int written;
+
+    if (token == NULL || path == NULL ||
+        response == NULL || response_size == 0U) {
+        return 0;
+    }
+
+    written = snprintf(
+        request, sizeof(request),
+        "POST %s HTTP/1.1\r\n"
+        "Host: 127.0.0.1\r\n"
+        "Authorization: Bearer %s\r\n"
+        "Content-Type: text/plain\r\n"
+        "Content-Length: %lu\r\n"
+        "Connection: close\r\n"
+        "\r\n%s",
+        path, token,
+        (unsigned long)(body != NULL ? strlen(body) : 0U),
+        body != NULL ? body : "");
+    if (written < 0 || (size_t)written >= sizeof(request)) {
+        return 0;
+    }
+
+    client = socket(AF_INET, SOCK_STREAM, 0);
+    if (client < 0) {
+        return 0;
+    }
+
+    (void)memset(&address, 0, sizeof(address));
+    address.sin_family = AF_INET;
+    address.sin_addr.s_addr = inet_addr("127.0.0.1");
+    address.sin_port = htons(port);
+
+    if (connect(client, (struct sockaddr *)&address,
+                sizeof(address)) < 0) {
+        (void)close(client);
+        return 0;
+    }
+
+    if (!server_send_all(client, request, (size_t)written)) {
+        (void)close(client);
+        return 0;
+    }
+
+    used = 0U;
+    while (used + 1U < response_size) {
+        int got;
+
+        got = recv(client, response + used,
+                   (int)(response_size - used - 1U), 0);
+        if (got <= 0) {
+            break;
+        }
+        used += (size_t)got;
+    }
+    response[used] = '\0';
+    (void)close(client);
+    return used > 0U;
 }
 
 int server_http_run(unsigned short port,

@@ -99,11 +99,15 @@ Each command that changes project files through guarded writes is recorded as on
 
 `OVMS_AGENT_LSP.DAT` in the project root registers LSP servers by language, file extensions, transport, and command. Diagnostics run as a bounded one-shot LSP batch and are injected into agent tool results as evidence. An optional formatter runs after guarded agent writes. Both require DCL execution, use bounded timeouts, and a formatter failure never loses the written file. `AGENT/LSP/DIAGNOSTICS path` and `AGENT/FORMAT path` run the same actions manually.
 
-## Session export and read-only API
+## Session export and API
 
 `AGENT/SESSION/EXPORT <id> <path>` writes a redacted session export: Markdown for `.MD`, HTML for `.HTML`/`.HTM`, otherwise plain text. Credential-looking fields, bearer values, and known token prefixes are removed while transcript and tool-result text is preserved.
 
-`SERVER/START [port]` runs a GET-only HTTP API bound to `127.0.0.1` with bearer-token authentication. Routes are `/health`, `/sessions`, `/sessions/<id>`, and `/sessions/<id>/transcript`; there are no write or command routes. `AGENT/SESSION/SHARE <id>` optionally uploads the redacted Markdown export to a configured endpoint only under full approval and network policy.
+`SERVER/START [port]` runs the HTTP API bound to `127.0.0.1` with bearer-token authentication. Session read routes and the versioned command route are described under Service and client mode. `AGENT/SESSION/SHARE <id>` optionally uploads the redacted Markdown export to a configured endpoint only under full approval and network policy.
+
+## Service and client mode
+
+The server process owns session command execution for attached clients. The versioned API adds `POST /v1/sessions/<id>/command`, and `SERVER/ATTACH <id>` is the CLI client that sends it. Multiple clients can attach to the same session, and the server survives client exits. Commands run under the server's approval policy; `SETTINGS`, `DCL`, approval-changing, share, server, and TUI commands are refused over the API, and the policy is restored after each command. `SERVER_START.COM`/`SERVER_RUN.COM` provide batch supervision and restart logging.
 
 ## Full-screen TUI
 

@@ -356,6 +356,11 @@
  settings file itself is credential-bearing and should stay outside the
  repository with restrictive protection.
 
+ The service owns session command execution for attached clients. A client
+ cannot raise the server's approval policy: SETTINGS and approval-changing
+ commands are refused over the API, and the policy is restored after every
+ served command.
+
 3 TUI
  Setting:
    tui_enabled   OFF|ON  start the full-screen TUI at startup
@@ -1501,12 +1506,27 @@
 
 4 SERVER_START
  Command: SERVER/START [port]
- Performs: Starts the read-only HTTP API on 127.0.0.1 until interrupted.
- Use when: A local client needs health, session list, or session read access.
- Notes: server_token must be configured.  Routes are /health, /sessions,
-   /sessions/<id>, and /sessions/<id>/transcript.  Every route requires
-   Authorization: Bearer <token>; only GET is accepted.  The API performs no
-   writes and runs no commands.  Port defaults to server_port (8080).
+ Performs: Starts the OVMS Agent HTTP service on 127.0.0.1 until interrupted.
+ Use when: Local clients need health, session list/read, or bounded session
+ command execution.
+ Notes: server_token must be configured.  Versioned routes are
+   /v1/health, /v1/sessions, /v1/sessions/<id>,
+   /v1/sessions/<id>/transcript, and POST /v1/sessions/<id>/command.
+   Legacy unversioned session routes remain available.  Every route requires
+   Authorization: Bearer <token>.  Commands run in the named session under
+   the server's approval policy; SETTINGS, DCL, approval-changing, share, and
+   server commands are refused over the API.  The server process survives
+   client exits.  Port defaults to server_port (8080).
+   SERVER_START.COM/SERVER_RUN.COM provide batch supervision with restart and
+   log handling.
+
+4 SERVER_ATTACH
+ Command: SERVER/ATTACH id
+ Performs: Opens a CLI client to one server session.  Each entered line is
+ sent as a command and the server response is displayed.
+ Use when: Attaching one or more terminals to the same long-running session.
+ Notes: Uses server_port and server_token.  /exit or /quit leaves the client
+   without stopping the server.
 
 4 SESSION_EXEC
  Command: AGENT/SESSION/EXEC <id> [goal]
