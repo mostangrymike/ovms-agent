@@ -11,6 +11,7 @@ New to the project? Start with [`GETTING_STARTED.MD`](GETTING_STARTED.MD) after 
 - **Primary build procedure:** `BUILD.COM`
 - **Native command reference:** `OVMS_AGENT.HLP`
 - **License:** MIT
+- **OpenCode parity roadmap:** M317-M326 complete (tags `m317`-`m326`)
 - **Milestone history and current work:** [`CHANGELOG.MD`](CHANGELOG.MD)
 
 Historical VAX/DEC C compatibility remains an intentional source constraint where it affects external identifiers, C89-era syntax, or linker behavior; it is not the current canonical acceptance host.

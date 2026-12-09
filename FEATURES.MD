@@ -1,6 +1,6 @@
 # OVMS Agent Features
 
-This file is a plain-language catalog of OVMS Agent capabilities as implemented on `main`. Milestone history and current work live in `CHANGELOG.MD`.
+This file is a plain-language catalog of OVMS Agent capabilities as implemented on `main`. The OpenCode parity roadmap M317-M326 is complete. Milestone history and current work live in `CHANGELOG.MD`.
 
 ## Project inspection and context
 

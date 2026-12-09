@@ -4,7 +4,7 @@ OVMS Agent is a native OpenVMS agentic programming assistant. Its architecture i
 
 The current canonical native acceptance host is **OpenVMS V9.2-3 x86-64**. Historical DEC C/VAX compatibility remains an explicit source/linker constraint where applicable.
 
-Milestone history and current status live in `CHANGELOG.MD`. This document describes the current subsystem model.
+The OpenCode parity roadmap (M317-M326) is complete. Milestone history and current status live in `CHANGELOG.MD`. This document describes the current subsystem model.
 
 ## High-level structure
 
