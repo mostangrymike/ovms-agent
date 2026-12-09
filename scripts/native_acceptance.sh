@@ -223,16 +223,72 @@ PYEOF
 }
 trap 'cleanup_remote; rm -rf "$WORK"' EXIT
 
+
+cat > "$WORK/run_pty.py" <<'PYEOF'
+import os
+import pty
+import select
+import sys
+import time
+
+tooling, remote_root, com_name, marker, outfile = sys.argv[1:6]
+sys.path.insert(0, tooling)
+from vms_credentials import load_credentials
+from vms_ssh import OPTIONS, askpass_environment, target
+
+cred = load_credentials()
+env = askpass_environment()
+argv = ["/usr/bin/ssh", "-tt", "-p", "22", *OPTIONS, target(cred)]
+
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvpe(argv[0], argv, env)
+
+buf = b""
+
+
+def read_until(needle, limit):
+    global buf
+    end = time.time() + limit
+    while time.time() < end:
+        ready, _, _ = select.select([fd], [], [], 1.0)
+        if ready:
+            try:
+                data = os.read(fd, 4096)
+            except OSError:
+                break
+            if not data:
+                break
+            buf += data
+            if needle in buf:
+                return True
+    return False
+
+
+read_until(b"$ ", 90)
+os.write(fd, f"@{remote_root}]{com_name}\r".encode())
+read_until(marker.encode(), 560)
+os.write(fd, b"LOGOUT\r")
+read_until(b"$ ", 20)
+os.close(fd)
+try:
+    os.waitpid(pid, 0)
+except ChildProcessError:
+    pass
+
+with open(outfile, "wb") as handle:
+    handle.write(buf)
+PYEOF
+
 # --- temp commit, build, reset ---------------------------------------------
-cd "$TOOLING" || exit 1
-python3 vms_pty_run.py "@$REMOTE_ROOT]TEMPCOMMIT.COM" 540 \
-    > "$WORK/tempcommit.log" 2>&1 || true
+python3 "$WORK/run_pty.py" "$TOOLING" "$REMOTE_ROOT" \
+    TEMPCOMMIT.COM TEMPDONE "$WORK/tempcommit.log" || true
 
-python3 vms_pty_run.py "@$REMOTE_ROOT]BUILDWRAP.COM" 560 \
-    > "$LOG" 2>&1 || true
+python3 "$WORK/run_pty.py" "$TOOLING" "$REMOTE_ROOT" \
+    BUILDWRAP.COM NATIVEDONE "$LOG" || true
 
-python3 vms_pty_run.py "@$REMOTE_ROOT]RESETTEMP.COM" 180 \
-    > "$WORK/reset.log" 2>&1 || true
+python3 "$WORK/run_pty.py" "$TOOLING" "$REMOTE_ROOT" \
+    RESETTEMP.COM RESETDONE "$WORK/reset.log" || true
 
 for marker in "All regression tests passed." \
               "Build completed successfully." \
